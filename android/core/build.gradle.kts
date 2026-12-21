@@ -22,6 +22,7 @@ dependencies {
     implementation(libs.ktor.server.cio)
 
     testImplementation(libs.ktor.client.cio)
+    testImplementation(libs.coroutines.test)
     testImplementation(libs.junit.jupiter)
     testImplementation(kotlin("test"))
     testRuntimeOnly(libs.junit.launcher)

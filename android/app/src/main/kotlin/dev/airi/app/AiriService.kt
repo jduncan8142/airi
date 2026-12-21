@@ -3,6 +3,7 @@ package dev.airi.app
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -20,17 +21,11 @@ class AiriService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        startForeground(
-            NOTIFICATION_ID,
-            buildNotification(),
-            ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
-        )
+        val app = application as AiriApp
+        if (intent?.action == ACTION_TOGGLE_PAUSE) app.settings.paused = !app.settings.paused
+        startForeground(NOTIFICATION_ID, buildNotification(app.settings.paused), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         if (http == null) {
-            val settings = AiriSettings(this)
-            http = startAiriHttpServer(
-                AiriHttpConfig(token = settings.token),
-                AndroidDeviceBridge(applicationContext, settings.mode),
-            )
+            http = startAiriHttpServer(AiriHttpConfig(token = app.settings.token), app.tools)
         }
         return START_STICKY
     }
@@ -41,22 +36,29 @@ class AiriService : Service() {
         super.onDestroy()
     }
 
-    private fun buildNotification(): Notification {
+    private fun buildNotification(paused: Boolean): Notification {
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
             NotificationChannel(CHANNEL_ID, "airi status", NotificationManager.IMPORTANCE_LOW),
         )
+        val toggle = PendingIntent.getService(
+            this, 0,
+            Intent(this, AiriService::class.java).setAction(ACTION_TOGGLE_PAUSE),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
         return Notification.Builder(this, CHANNEL_ID)
-            .setContentTitle("airi is running")
+            .setContentTitle(if (paused) "airi is paused" else "airi is running")
             .setContentText("MCP server on 127.0.0.1:8765")
             .setSmallIcon(android.R.drawable.ic_menu_manage)
             .setOngoing(true)
+            .addAction(Notification.Action.Builder(null, if (paused) "Resume" else "Pause", toggle).build())
             .build()
     }
 
     companion object {
         private const val CHANNEL_ID = "airi_status"
         private const val NOTIFICATION_ID = 1
+        private const val ACTION_TOGGLE_PAUSE = "dev.airi.app.TOGGLE_PAUSE"
 
         fun start(context: Context) {
             context.startForegroundService(Intent(context, AiriService::class.java))

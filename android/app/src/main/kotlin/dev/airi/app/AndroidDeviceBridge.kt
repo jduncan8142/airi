@@ -7,12 +7,21 @@ import android.os.BatteryManager
 import android.os.Build
 import android.os.PowerManager
 import dev.airi.core.AiriMode
+import dev.airi.core.AppController
 import dev.airi.core.DeviceBridge
+import dev.airi.core.ScreenController
 
 class AndroidDeviceBridge(
     private val context: Context,
-    override val mode: AiriMode,
+    private val settings: AiriSettings,
 ) : DeviceBridge {
+
+    override val mode: AiriMode get() = settings.mode
+
+    override val screen: ScreenController?
+        get() = if (AiriAccessibilityService.isConnected) AndroidScreenController else null
+
+    override val apps: AppController = AndroidAppController(context)
 
     override suspend fun deviceInfo(): Map<String, Any?> {
         val battery = context.getSystemService(BatteryManager::class.java)
@@ -25,6 +34,7 @@ class AndroidDeviceBridge(
             caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "cellular"
             else -> "other"
         }
+        val svc = AiriAccessibilityService.instance
         return mapOf(
             "manufacturer" to Build.MANUFACTURER,
             "model" to Build.MODEL,
@@ -33,7 +43,9 @@ class AndroidDeviceBridge(
             "charging" to battery.isCharging,
             "screen_on" to power.isInteractive,
             "network" to network,
-            "accessibility_enabled" to AiriAccessibilityService.isConnected,
+            "accessibility_enabled" to (svc != null),
+            "foreground_package" to svc?.rootInActiveWindow?.packageName?.toString(),
+            "paused" to settings.paused,
         )
     }
 }
