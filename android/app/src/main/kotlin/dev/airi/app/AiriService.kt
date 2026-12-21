@@ -22,21 +22,36 @@ class AiriService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val app = application as AiriApp
-        if (intent?.action == ACTION_TOGGLE_PAUSE) app.settings.paused = !app.settings.paused
-        startForeground(NOTIFICATION_ID, buildNotification(app.settings.paused), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-        if (http == null) {
-            http = startAiriHttpServer(AiriHttpConfig(token = app.settings.token), app.tools)
+        val s = app.settings
+        when (intent?.action) {
+            ACTION_TOGGLE_PAUSE -> s.paused = !s.paused
+            ACTION_RESTART -> { http?.stop(200, 500); http = null }
         }
+        startForeground(NOTIFICATION_ID, buildNotification(s.paused, s.lanEnabled), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        if (http == null) {
+            val lan = if (s.lanEnabled) lanAddresses() else emptyList()
+            http = startAiriHttpServer(
+                AiriHttpConfig(
+                    token = s.token,
+                    host = if (s.lanEnabled) "0.0.0.0" else "127.0.0.1",
+                    port = PORT,
+                    extraAllowedHosts = lan,
+                ),
+                app.tools,
+            )
+        }
+        running = true
         return START_STICKY
     }
 
     override fun onDestroy() {
         http?.stop(500, 1000)
         http = null
+        running = false
         super.onDestroy()
     }
 
-    private fun buildNotification(paused: Boolean): Notification {
+    private fun buildNotification(paused: Boolean, lan: Boolean): Notification {
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
             NotificationChannel(CHANNEL_ID, "airi status", NotificationManager.IMPORTANCE_LOW),
@@ -48,7 +63,7 @@ class AiriService : Service() {
         )
         return Notification.Builder(this, CHANNEL_ID)
             .setContentTitle(if (paused) "airi is paused" else "airi is running")
-            .setContentText("MCP server on 127.0.0.1:8765")
+            .setContentText(if (lan) "MCP server on LAN port $PORT" else "MCP server on 127.0.0.1:$PORT")
             .setSmallIcon(android.R.drawable.ic_menu_manage)
             .setOngoing(true)
             .addAction(Notification.Action.Builder(null, if (paused) "Resume" else "Pause", toggle).build())
@@ -59,9 +74,22 @@ class AiriService : Service() {
         private const val CHANNEL_ID = "airi_status"
         private const val NOTIFICATION_ID = 1
         private const val ACTION_TOGGLE_PAUSE = "dev.airi.app.TOGGLE_PAUSE"
+        private const val ACTION_RESTART = "dev.airi.app.RESTART"
+        const val PORT = 8765
+
+        @Volatile
+        var running = false
+            private set
 
         fun start(context: Context) {
             context.startForegroundService(Intent(context, AiriService::class.java))
+        }
+
+        /** Re-binds the HTTP server (after token rotation or LAN toggle) if it is running. */
+        fun restart(context: Context) {
+            if (running) {
+                context.startForegroundService(Intent(context, AiriService::class.java).setAction(ACTION_RESTART))
+            }
         }
 
         fun stop(context: Context) {

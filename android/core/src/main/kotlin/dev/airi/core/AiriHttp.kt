@@ -51,6 +51,8 @@ fun Application.airiModule(config: AiriHttpConfig, ctx: ToolContext) {
     mcpStatelessStreamableHttp(
         path = "/mcp",
         allowedHosts = listOf("localhost", "127.0.0.1", "[::1]") + config.extraAllowedHosts,
+        // Browsers send Origin; MCP clients usually don't. Only allow local origins.
+        allowedOrigins = listOf("http://localhost", "http://127.0.0.1", "http://[::1]"),
     ) {
         createAiriMcpServer(ctx)
     }

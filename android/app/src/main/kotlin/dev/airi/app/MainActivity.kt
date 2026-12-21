@@ -1,95 +1,60 @@
 package dev.airi.app
 
-import android.Manifest
-import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
-import android.provider.Settings
-import android.widget.Button
-import android.widget.LinearLayout
-import android.widget.RadioButton
-import android.widget.RadioGroup
-import android.widget.ScrollView
-import android.widget.TextView
-import dev.airi.core.AiriMode
-import dev.airi.core.policy.OwnerActivePolicy
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** Placeholder control screen. PR B replaces this with the real setup wizard. */
-class MainActivity : Activity() {
-
-    private lateinit var status: TextView
-    private val app get() = application as AiriApp
+/** Home screen: status, controls and recent agent activity. Sends first-run users to setup. */
+class MainActivity : UiActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val settings = app.settings
-        requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 0)
-
-        val pad = (16 * resources.displayMetrics.density).toInt()
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(pad, pad, pad, pad)
+        if (!app.settings.setupDone) {
+            startActivity(Intent(this, SetupActivity::class.java))
+            finish()
         }
-
-        root.addView(label("Mode"))
-        root.addView(radio(
-            listOf("User mode (my phone)", "Agent mode (agent's own phone)"),
-            if (settings.mode == AiriMode.USER) 0 else 1,
-        ) { settings.mode = if (it == 0) AiriMode.USER else AiriMode.AGENT })
-
-        root.addView(label("When I'm using the phone, agent UI actions should…"))
-        val policies = OwnerActivePolicy.entries
-        root.addView(radio(
-            listOf("Wait until I stop (hold)", "Ask me first", "Be refused"),
-            policies.indexOf(settings.ownerActivePolicy),
-        ) { settings.ownerActivePolicy = policies[it] })
-
-        status = TextView(this)
-        root.addView(button("Open accessibility settings") {
-            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-        })
-        root.addView(button("Start server") { AiriService.start(this); refresh() })
-        root.addView(button("Stop server") { AiriService.stop(this); refresh() })
-        root.addView(button("Pause / resume agent") { settings.paused = !settings.paused; refresh() })
-        root.addView(button("Refresh") { refresh() })
-        root.addView(status)
-        setContentView(ScrollView(this).apply { addView(root) })
     }
 
     override fun onResume() {
         super.onResume()
-        refresh()
+        render()
     }
 
-    private fun refresh() {
-        val settings = app.settings
+    private fun render() {
+        val s = app.settings
         val fmt = SimpleDateFormat("HH:mm:ss", Locale.US)
-        status.text = buildString {
-            appendLine("Accessibility: " + if (AiriAccessibilityService.isConnected) "on" else "off")
-            appendLine("Agent: " + if (settings.paused) "PAUSED" else "active")
-            appendLine("Endpoint: http://127.0.0.1:8765/mcp")
-            appendLine("Token: ${settings.token.take(6)}… (full pairing UI comes in the setup wizard)")
-            appendLine()
-            appendLine("Recent agent activity:")
-            app.tools.audit.recent(25).forEach {
-                appendLine("${fmt.format(Date(it.timeMs))}  ${it.tool}  ${it.outcome}  ${it.durationMs}ms")
+        page {
+            title("airi")
+            body(
+                buildString {
+                    appendLine("Mode: ${s.mode.name.lowercase()}")
+                    appendLine("Server: " + if (AiriService.running) "running" else "stopped")
+                    appendLine("Agent: " + if (s.paused) "PAUSED" else "active")
+                    appendLine("Screen access: " + if (AiriAccessibilityService.isConnected) "on" else "off")
+                    append("Network: " + if (s.lanEnabled) "LAN (${lanAddresses().joinToString()})" else "this phone only")
+                },
+            )
+            button(if (AiriService.running) "Stop server" else "Start server") {
+                if (AiriService.running) AiriService.stop(this@MainActivity) else AiriService.start(this@MainActivity)
+                window.decorView.postDelayed({ render() }, 400)
             }
+            button(if (s.paused) "Resume agent" else "Pause agent") { s.paused = !s.paused; render() }
+            button("Connect an agent") { startActivity(Intent(this@MainActivity, PairingActivity::class.java)) }
+            button("Tool permissions") { startActivity(Intent(this@MainActivity, PolicyActivity::class.java)) }
+            button(if (s.lanEnabled) "Disable LAN access" else "Enable LAN access (trusted networks only)") {
+                s.lanEnabled = !s.lanEnabled
+                AiriService.restart(this@MainActivity)
+                render()
+            }
+            button("Run setup again") { startActivity(Intent(this@MainActivity, SetupActivity::class.java)) }
+            body("Recent agent activity")
+            mono(
+                app.tools.audit.recent(30).joinToString("\n") {
+                    "${fmt.format(Date(it.timeMs))}  ${it.tool}  ${it.outcome}  ${it.durationMs}ms"
+                }.ifEmpty { "none yet" },
+            )
         }
-    }
-
-    private fun label(text: String) = TextView(this).apply { this.text = text; setPadding(0, 24, 0, 4) }
-
-    private fun radio(options: List<String>, selected: Int, onSelect: (Int) -> Unit) = RadioGroup(this).apply {
-        options.forEachIndexed { i, o -> addView(RadioButton(context).apply { id = i + 1; text = o }) }
-        check(selected + 1)
-        setOnCheckedChangeListener { _, checked -> onSelect(checked - 1) }
-    }
-
-    private fun button(label: String, onClick: () -> Unit) = Button(this).apply {
-        text = label
-        setOnClickListener { onClick() }
     }
 }

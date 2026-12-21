@@ -113,6 +113,7 @@ fun Server.airiTool(
     summary: (Args) -> String = { name },
     handler: suspend (Args) -> CallToolResult,
 ) {
+    require(ToolCatalog.risk(name) == risk) { "Tool '$name' must be in ToolCatalog with risk $risk" }
     if (!ctx.policy.isVisible(name, risk)) return
     addTool(
         name = name,

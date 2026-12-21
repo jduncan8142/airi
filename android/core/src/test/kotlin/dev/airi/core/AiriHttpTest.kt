@@ -48,9 +48,10 @@ class AiriHttpTest {
         server?.stop(100, 500)
     }
 
-    private suspend fun rpc(body: String, auth: String? = "Bearer $token"): HttpResponse =
+    private suspend fun rpc(body: String, auth: String? = "Bearer $token", origin: String? = null): HttpResponse =
         client.post("http://127.0.0.1:$port/mcp") {
             auth?.let { header(HttpHeaders.Authorization, it) }
+            origin?.let { header(HttpHeaders.Origin, it) }
             header(HttpHeaders.Accept, "application/json, text/event-stream")
             contentType(ContentType.Application.Json)
             setBody(body)
@@ -84,6 +85,13 @@ class AiriHttpTest {
         start(testContext())
         assertEquals(HttpStatusCode.Unauthorized, rpc(init, auth = null).status)
         assertEquals(HttpStatusCode.Unauthorized, rpc(init, auth = "Bearer wrong").status)
+    }
+
+    @Test
+    fun rejectsForeignBrowserOrigin() = runBlocking {
+        start(testContext())
+        assertEquals(HttpStatusCode.Forbidden, rpc(init, origin = "https://evil.example").status)
+        assertEquals(HttpStatusCode.OK, rpc(init, origin = "http://localhost:3000").status)
     }
 
     @Test

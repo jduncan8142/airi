@@ -11,7 +11,7 @@ import java.util.Base64
 /**
  * Settings store. SharedPreferences reads are cached in memory, so the policy can read
  * these on every tool call.
- * TODO(step 2, PR B): move the token to Keystore-backed storage.
+ * The bearer token is stored encrypted with a Keystore key (see [SecureStore]).
  */
 class AiriSettings(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("airi", Context.MODE_PRIVATE)
@@ -38,12 +38,28 @@ class AiriSettings(context: Context) {
 
     fun policyConfig() = PolicyConfig(mode = mode, overrides = overrides, ownerActivePolicy = ownerActivePolicy)
 
+    var setupDone: Boolean
+        get() = prefs.getBoolean(KEY_SETUP_DONE, false)
+        set(value) = prefs.edit().putBoolean(KEY_SETUP_DONE, value).apply()
+
+    /** Listen on all interfaces instead of loopback only. Plain HTTP: trusted networks only. */
+    var lanEnabled: Boolean
+        get() = prefs.getBoolean(KEY_LAN, false)
+        set(value) = prefs.edit().putBoolean(KEY_LAN, value).apply()
+
     val token: String
-        get() = prefs.getString(KEY_TOKEN, null) ?: newToken().also {
-            prefs.edit().putString(KEY_TOKEN, it).apply()
+        @Synchronized get() {
+            prefs.getString(KEY_TOKEN_ENC, null)?.let { SecureStore.decrypt(it) }?.let { return it }
+            // Migrate a plaintext token from v0.1, or mint a new one if the key was lost.
+            val t = prefs.getString(KEY_TOKEN, null) ?: newToken()
+            prefs.edit().putString(KEY_TOKEN_ENC, SecureStore.encrypt(t)).remove(KEY_TOKEN).apply()
+            return t
         }
 
-    fun rotateToken(): String = newToken().also { prefs.edit().putString(KEY_TOKEN, it).apply() }
+    @Synchronized
+    fun rotateToken(): String = newToken().also {
+        prefs.edit().putString(KEY_TOKEN_ENC, SecureStore.encrypt(it)).remove(KEY_TOKEN).apply()
+    }
 
     private fun newToken(): String {
         val bytes = ByteArray(32).also { SecureRandom().nextBytes(it) }
@@ -56,5 +72,8 @@ class AiriSettings(context: Context) {
         const val KEY_PAUSED = "paused"
         const val KEY_OWNER_POLICY = "owner_policy"
         const val KEY_OVERRIDES = "overrides"
+        const val KEY_TOKEN_ENC = "token_enc"
+        const val KEY_SETUP_DONE = "setup_done"
+        const val KEY_LAN = "lan"
     }
 }

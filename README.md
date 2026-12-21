@@ -7,4 +7,12 @@ AI Remote Interface: an Android app that exposes the phone as an MCP server, so 
 - `docs/ARCHITECTURE.md`: design, tool catalog, security model.
 - `TODO.md`: progress.
 
-Status: early scaffold. The MCP endpoint at `http://127.0.0.1:8765/mcp` serves `device_info` only.
+Status: step 2 of 4. Screen reading and UI control work over a local MCP endpoint; data tools (notifications, SMS, location, files) and the internet relay are next.
+
+## Try it
+1. Download `airi-debug-apk` from the latest CI run and install it (`adb install app-debug.apk`).
+2. Open airi and follow the setup wizard (mode, notifications, accessibility, battery).
+3. On a computer connected by USB: `adb forward tcp:8765 tcp:8765`.
+4. In the app, tap **Connect an agent**, reveal the token, and copy the Claude Code command, e.g.
+   `claude mcp add --transport http airi http://127.0.0.1:8765/mcp --header "Authorization: Bearer <token>"`.
+5. Ask the agent to call `device_info`, then `screen_read`.

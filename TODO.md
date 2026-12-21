@@ -22,10 +22,12 @@ PR A (tools + policy):
 - [ ] On-device smoke test (needs a phone)
 
 PR B (setup + pairing):
-- [ ] Setup wizard (mode, permissions, battery-optimisation exemption)
-- [ ] Token in Keystore-backed storage; QR pairing payload
-- [ ] Optional LAN listener (bearer; TLS via Netty or relay-only decision)
-- [ ] Per-tool policy settings screen
+- [x] Setup wizard (mode, notifications, accessibility, battery exemption, presence policy)
+- [x] Token encrypted with a Keystore AES-GCM key; rotation
+- [x] Pairing screen: QR payload, `claude mcp add` command, mcpServers JSON
+- [x] Optional LAN listener (plain HTTP + bearer, opt-in with warning; TLS comes via relay in step 4)
+- [x] Browser Origin restricted to localhost (DNS-rebinding / CSRF guard)
+- [x] Tool catalog + per-tool allow/confirm/deny screen
 
 ## Step 3: Data tools
 - [ ] Notifications (list/open/dismiss/reply)

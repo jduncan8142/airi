@@ -46,4 +46,5 @@ dependencies {
     implementation(project(":core"))
     implementation(libs.androidx.core)
     implementation(libs.coroutines.android)
+    implementation(libs.zxing.core)
 }
