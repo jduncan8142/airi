@@ -99,19 +99,19 @@ Names are `snake_case` and grouped by prefix. Every tool has annotations (`readO
 | `intent_send` | Sends an explicit or implicit intent. Restricted by policy. |
 
 ### Notifications
-`notifications_list` (active, with history filters), `notification_open`, `notification_dismiss`, `notification_reply` (uses the RemoteInput inline reply).
+`notifications_list` (active, plus a 6-hour history of removed ones), `notification_open`, `notification_dismiss`, `notification_reply` (RemoteInput inline reply), `notification_action` (taps an action button by its label).
 
 ### SMS
-`sms_list_threads`, `sms_read_thread`, `sms_send`. Reads go through the `Telephony` provider. Sends use `SmsManager`. airi does not become the default SMS app, so sent messages are written by the system or the carrier app.
+`sms_threads`, `sms_read`, `sms_send` (`to` accepts a contact name when contacts access is on; ambiguous names are rejected). Reads go through the `Telephony` provider. Sends use `SmsManager`. airi does not become the default SMS app, so sent messages are written by the system or the carrier app.
 
 ### Location
-`location_get`: current or last known location, accuracy, and an optional reverse geocode.
+`location_get`: current or last known location, accuracy, and an optional reverse geocode. Uses the platform `LocationManager` (the fused provider on Android 12+), so it doesn't depend on Play Services. Needs "Allow all the time", because agents call while airi is in the background.
 
 ### Files
-`files_list`, `files_read` (text or base64, with a size cap), `files_write`, `files_search`, `files_share`. Scope is MediaStore plus folders granted through SAF. All-files access (`MANAGE_EXTERNAL_STORAGE`) is opt-in.
+`files_list`, `files_read` (returns text, an image, or base64, with a size cap), `files_write` (create, overwrite or append), `files_search`. v1 needs all-files access (`MANAGE_EXTERNAL_STORAGE`, opt-in). Paths are relative to `/sdcard`. Traversal outside the root, and into `Android/data` or `Android/obb`, is refused. Folders granted through SAF are deferred.
 
 ### Phone (stretch goal)
-`call_log_list`, `call_dial` (always requires confirmation in user mode), `contacts_search`.
+`call_log`, `contacts_search`, and `call_dial` (risk `CRITICAL`, so it always asks the owner, in both modes).
 
 ### Device
 `device_info`: battery, network, screen state, foreground app, mode and permission status. Agents call this first to learn which capabilities are available.
@@ -139,7 +139,7 @@ Stock Android does not allow agent UI actions on a hidden display, so actions in
    - Agent to relay: OAuth 2.1 with PKCE, as the MCP authorization spec requires. The relay is the authorization server and the resource server's metadata points to it. Client ID Metadata Documents are preferred, with Dynamic Client Registration as a fallback. Simple clients can instead use static bearer tokens issued by the app.
    - Relay to device: every forwarded request carries a short-lived token bound to the device. The app verifies it against grants the user has approved on the phone. A compromised relay therefore cannot create new grants by itself.
 3. **Grants are approved on the phone.** A new agent appears as a pending grant, and the owner approves it in the app and chooses its scopes (`screen:read`, `ui:act`, `sms:read`, `sms:send`, and so on). Grants can be revoked at any time.
-4. **Policy engine.** Each tool, per grant, is set to `allow`, `confirm` or `deny`. Defaults in user mode: reads are allowed; `sms_send`, `call_dial`, `intent_send` and `files_write` require confirmation; UI actions follow the presence rule. Defaults in agent mode: everything allowed except `call_dial`, which requires confirmation. Rate limits apply per tool.
+4. **Policy engine.** Each tool, per grant, is set to `allow`, `confirm` or `deny`. Risk classes: READ, UI_ACTION, MODIFY (local, low impact, such as dismissing a notification), SENSITIVE, and CRITICAL. Defaults in user mode: reads are allowed; `sms_send`, `call_dial`, `intent_send` and `files_write` require confirmation; UI actions follow the presence rule. Defaults in agent mode: everything allowed except `call_dial`, which requires confirmation. Rate limits apply per tool.
 5. **Sensitive-surface guard.** Optionally deny UI actions when the foreground package is on a blocklist (banking, password managers, Settings → Security, airi itself). Text from password fields is never returned.
 6. **Transport.** WSS to the relay with TLS 1.3. The LAN mode listener is off by default; when on, it needs a bearer token and uses self-signed TLS with the certificate pinned at pairing.
 7. **Audit log.** Each call's tool, grant, arguments hash, result status and time are stored on the device and shown in the app.

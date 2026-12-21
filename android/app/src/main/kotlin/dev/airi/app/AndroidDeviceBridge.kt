@@ -1,20 +1,42 @@
 package dev.airi.app
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.BatteryManager
 import android.os.Build
+import android.os.Environment
 import android.os.PowerManager
+import dev.airi.app.data.AiriNotificationListener
+import dev.airi.app.data.AndroidContactsController
+import dev.airi.app.data.AndroidLocationController
+import dev.airi.app.data.AndroidNotificationController
+import dev.airi.app.data.AndroidPhoneController
+import dev.airi.app.data.AndroidSmsController
 import dev.airi.core.AiriMode
 import dev.airi.core.AppController
 import dev.airi.core.DeviceBridge
 import dev.airi.core.ScreenController
+import dev.airi.core.data.ContactsController
+import dev.airi.core.data.FileController
+import dev.airi.core.data.LocationController
+import dev.airi.core.data.NotificationController
+import dev.airi.core.data.PhoneController
+import dev.airi.core.data.RootedFileController
+import dev.airi.core.data.SmsController
 
+/**
+ * Exposes each provider only while its permission is granted, so tools/list always matches
+ * what will actually work.
+ */
 class AndroidDeviceBridge(
     private val context: Context,
     private val settings: AiriSettings,
 ) : DeviceBridge {
+
+    private fun has(p: String) = context.checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
 
     override val mode: AiriMode get() = settings.mode
 
@@ -22,6 +44,33 @@ class AndroidDeviceBridge(
         get() = if (AiriAccessibilityService.isConnected) AndroidScreenController else null
 
     override val apps: AppController = AndroidAppController(context)
+
+    private val notificationCtl = AndroidNotificationController(context)
+    private val contactsCtl = AndroidContactsController(context)
+    private val smsCtl = AndroidSmsController(context, contactsCtl)
+    private val phoneCtl = AndroidPhoneController(context)
+    private val locationCtl = AndroidLocationController(context)
+    private val filesCtl by lazy {
+        RootedFileController(Environment.getExternalStorageDirectory(), "/sdcard")
+    }
+
+    override val notifications: NotificationController?
+        get() = if (AiriNotificationListener.instance != null) notificationCtl else null
+
+    override val sms: SmsController?
+        get() = if (has(Manifest.permission.READ_SMS)) smsCtl else null
+
+    override val contacts: ContactsController?
+        get() = if (has(Manifest.permission.READ_CONTACTS)) contactsCtl else null
+
+    override val phone: PhoneController?
+        get() = if (has(Manifest.permission.READ_CALL_LOG) || has(Manifest.permission.CALL_PHONE)) phoneCtl else null
+
+    override val location: LocationController?
+        get() = if (has(Manifest.permission.ACCESS_FINE_LOCATION) || has(Manifest.permission.ACCESS_COARSE_LOCATION)) locationCtl else null
+
+    override val files: FileController?
+        get() = if (Environment.isExternalStorageManager()) filesCtl else null
 
     override suspend fun deviceInfo(): Map<String, Any?> {
         val battery = context.getSystemService(BatteryManager::class.java)
@@ -46,6 +95,8 @@ class AndroidDeviceBridge(
             "accessibility_enabled" to (svc != null),
             "foreground_package" to svc?.rootInActiveWindow?.packageName?.toString(),
             "paused" to settings.paused,
+            "sms_send" to has(Manifest.permission.SEND_SMS),
+            "background_location" to has(Manifest.permission.ACCESS_BACKGROUND_LOCATION),
         )
     }
 }

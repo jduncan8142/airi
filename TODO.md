@@ -30,12 +30,14 @@ PR B (setup + pairing):
 - [x] Tool catalog + per-tool allow/confirm/deny screen
 
 ## Step 3: Data tools
-- [ ] Notifications (list/open/dismiss/reply)
-- [ ] SMS (threads/read/send)
-- [ ] Location
-- [ ] Files (MediaStore, SAF, optional all-files)
-- [ ] Per-tool allow/confirm/deny UI
-- [ ] Stretch: call log, dial, contacts
+- [x] Notifications (list active + 6h history, open, reply, action, dismiss)
+- [x] SMS (threads, read, send with delivery-result check; send to contact name)
+- [x] Location (platform LocationManager, reverse geocode)
+- [x] Files (all-files access, sandboxed root, protected Android/data|obb)
+- [x] Per-tool allow/confirm/deny UI (done in step 2)
+- [x] Stretch: call log, dial (always confirmed), contacts search
+- [x] Data access screen + wizard step; restricted-settings hint for sideloaded installs
+- [ ] Later: MMS, SAF folder grants (no all-files), notification history persistence
 
 ## Step 4: airi-server relay
 - [ ] Tunnel protocol + device-key auth

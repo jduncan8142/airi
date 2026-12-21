@@ -21,6 +21,22 @@ object ToolCatalog {
         ToolDef("ui_key", ToolRisk.UI_ACTION, "Screen"),
         ToolDef("app_list", ToolRisk.READ, "Apps"),
         ToolDef("app_launch", ToolRisk.UI_ACTION, "Apps"),
+        ToolDef("notifications_list", ToolRisk.READ, "Notifications"),
+        ToolDef("notification_open", ToolRisk.UI_ACTION, "Notifications"),
+        ToolDef("notification_reply", ToolRisk.SENSITIVE, "Notifications"),
+        ToolDef("notification_action", ToolRisk.SENSITIVE, "Notifications"),
+        ToolDef("notification_dismiss", ToolRisk.MODIFY, "Notifications"),
+        ToolDef("sms_threads", ToolRisk.READ, "SMS"),
+        ToolDef("sms_read", ToolRisk.READ, "SMS"),
+        ToolDef("sms_send", ToolRisk.SENSITIVE, "SMS"),
+        ToolDef("contacts_search", ToolRisk.READ, "Phone"),
+        ToolDef("call_log", ToolRisk.READ, "Phone"),
+        ToolDef("call_dial", ToolRisk.CRITICAL, "Phone"),
+        ToolDef("location_get", ToolRisk.READ, "Location"),
+        ToolDef("files_list", ToolRisk.READ, "Files"),
+        ToolDef("files_read", ToolRisk.READ, "Files"),
+        ToolDef("files_search", ToolRisk.READ, "Files"),
+        ToolDef("files_write", ToolRisk.SENSITIVE, "Files"),
     )
 
     private val byName = all.associateBy { it.name }

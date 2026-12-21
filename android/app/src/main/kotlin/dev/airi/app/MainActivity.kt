@@ -42,6 +42,7 @@ class MainActivity : UiActivity() {
             }
             button(if (s.paused) "Resume agent" else "Pause agent") { s.paused = !s.paused; render() }
             button("Connect an agent") { startActivity(Intent(this@MainActivity, PairingActivity::class.java)) }
+            button("Data access") { startActivity(Intent(this@MainActivity, DataAccessActivity::class.java)) }
             button("Tool permissions") { startActivity(Intent(this@MainActivity, PolicyActivity::class.java)) }
             button(if (s.lanEnabled) "Disable LAN access" else "Enable LAN access (trusted networks only)") {
                 s.lanEnabled = !s.lanEnabled

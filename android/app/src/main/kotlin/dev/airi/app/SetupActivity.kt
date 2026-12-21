@@ -41,7 +41,7 @@ class SetupActivity : UiActivity() {
     @SuppressLint("BatteryLife") // Sideloaded app; a persistent agent endpoint needs the exemption.
     private fun render() {
         val s = app.settings
-        val totalSteps = 5
+        val totalSteps = 7
         page {
             body("Step ${step + 1} of $totalSteps")
             when (step) {
@@ -88,9 +88,15 @@ class SetupActivity : UiActivity() {
                             )
                         }
                     }
-                    button("Next") { go(if (s.mode == AiriMode.USER) 4 else 5) }
+                    button("Next") { go(4) }
                 }
                 4 -> {
+                    title("Data access")
+                    body("Choose which data agents can use: notifications, SMS, contacts, phone, location and files. You can change this anytime from the home screen.")
+                    button("Choose data access") { startActivity(Intent(this@SetupActivity, DataAccessActivity::class.java)) }
+                    button("Next") { go(if (s.mode == AiriMode.USER) 5 else 6) }
+                }
+                5 -> {
                     title("While you're using the phone")
                     body("If an agent wants to tap or type while you're using the phone, it should:")
                     val policies = OwnerActivePolicy.entries
@@ -99,7 +105,7 @@ class SetupActivity : UiActivity() {
                         policies.indexOf(s.ownerActivePolicy),
                     ) { s.ownerActivePolicy = policies[it] }
                     body("Reading the screen and data tools never interrupt you.")
-                    button("Next") { go(5) }
+                    button("Next") { go(6) }
                 }
                 else -> {
                     title("Ready")
@@ -112,7 +118,7 @@ class SetupActivity : UiActivity() {
                     }
                 }
             }
-            if (step > 0) button("Back") { go(if (step == 5 && s.mode == AiriMode.AGENT) 3 else step - 1) }
+            if (step > 0) button("Back") { go(if (step == 6 && s.mode == AiriMode.AGENT) 4 else step - 1) }
         }
     }
 }
