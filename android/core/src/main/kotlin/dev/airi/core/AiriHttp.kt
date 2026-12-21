@@ -13,6 +13,7 @@ import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
 import io.ktor.server.routing.routing
 import io.modelcontextprotocol.kotlin.sdk.server.mcpStatelessStreamableHttp
+import dev.airi.core.tools.ToolContext
 import java.security.MessageDigest
 
 data class AiriHttpConfig(
@@ -26,7 +27,7 @@ data class AiriHttpConfig(
 )
 
 /** Ktor module: `/healthz` (open) and `/mcp` (bearer-protected, stateless Streamable HTTP). */
-fun Application.airiModule(config: AiriHttpConfig, bridge: DeviceBridge) {
+fun Application.airiModule(config: AiriHttpConfig, ctx: ToolContext) {
     require(config.token.length >= 32) { "token must be at least 32 chars" }
     val expected = "Bearer ${config.token}".toByteArray()
 
@@ -50,12 +51,14 @@ fun Application.airiModule(config: AiriHttpConfig, bridge: DeviceBridge) {
     mcpStatelessStreamableHttp(
         path = "/mcp",
         allowedHosts = listOf("localhost", "127.0.0.1", "[::1]") + config.extraAllowedHosts,
+        // Browsers send Origin; MCP clients usually don't. Only allow local origins.
+        allowedOrigins = listOf("http://localhost", "http://127.0.0.1", "http://[::1]"),
     ) {
-        createAiriMcpServer(bridge)
+        createAiriMcpServer(ctx)
     }
 }
 
-fun startAiriHttpServer(config: AiriHttpConfig, bridge: DeviceBridge): EmbeddedServer<*, *> =
+fun startAiriHttpServer(config: AiriHttpConfig, ctx: ToolContext): EmbeddedServer<*, *> =
     embeddedServer(CIO, host = config.host, port = config.port) {
-        airiModule(config, bridge)
+        airiModule(config, ctx)
     }.start(wait = false)

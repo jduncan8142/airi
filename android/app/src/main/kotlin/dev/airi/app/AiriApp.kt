@@ -1,0 +1,29 @@
+package dev.airi.app
+
+import android.app.Application
+import dev.airi.core.policy.PolicyEngine
+import dev.airi.core.tools.ToolContext
+
+/** Process-wide wiring. The tool context outlives individual HTTP requests. */
+class AiriApp : Application() {
+
+    lateinit var settings: AiriSettings
+        private set
+    lateinit var tools: ToolContext
+        private set
+
+    override fun onCreate() {
+        super.onCreate()
+        settings = AiriSettings(this)
+        tools = ToolContext(
+            bridge = AndroidDeviceBridge(this, settings),
+            policy = PolicyEngine(
+                config = settings::policyConfig,
+                presence = Presence.forContext(this),
+                confirmer = NotificationConfirmer(this),
+                paused = { settings.paused },
+            ),
+            audit = FileAuditSink(filesDir),
+        )
+    }
+}

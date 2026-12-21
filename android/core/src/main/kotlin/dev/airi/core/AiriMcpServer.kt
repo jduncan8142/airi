@@ -1,21 +1,28 @@
 package dev.airi.core
 
+import dev.airi.core.policy.ToolRisk
+import dev.airi.core.tools.ToolContext
+import dev.airi.core.tools.airiTool
+import dev.airi.core.tools.registerAppTools
+import dev.airi.core.tools.registerScreenTools
 import io.modelcontextprotocol.kotlin.sdk.server.Server
 import io.modelcontextprotocol.kotlin.sdk.server.ServerOptions
 import io.modelcontextprotocol.kotlin.sdk.types.CallToolResult
 import io.modelcontextprotocol.kotlin.sdk.types.Implementation
 import io.modelcontextprotocol.kotlin.sdk.types.ServerCapabilities
 import io.modelcontextprotocol.kotlin.sdk.types.TextContent
-import io.modelcontextprotocol.kotlin.sdk.types.ToolAnnotations
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 
-const val AIRI_VERSION = "0.1.0"
+const val AIRI_VERSION = "0.2.0"
 
-/** Builds the MCP [Server] with every tool the bridge currently supports. */
-fun createAiriMcpServer(bridge: DeviceBridge): Server {
+/**
+ * Builds the MCP [Server] with every tool currently available. The HTTP layer is stateless and
+ * calls this per request, so tool visibility tracks permissions and policy live.
+ */
+fun createAiriMcpServer(ctx: ToolContext): Server {
     val server = Server(
         Implementation(name = "airi", version = AIRI_VERSION),
         ServerOptions(
@@ -25,21 +32,24 @@ fun createAiriMcpServer(bridge: DeviceBridge): Server {
         ),
     )
 
-    server.addTool(
-        name = "device_info",
-        title = "Device info",
-        description = "Battery, network, screen state, foreground app, airi mode and granted " +
-            "capabilities. Call this first to learn what the device can do.",
-        toolAnnotations = ToolAnnotations(readOnlyHint = true, openWorldHint = false),
+    server.airiTool(
+        ctx, "device_info", "Device info",
+        "Battery, network, screen state, foreground app, airi mode and granted capabilities. " +
+            "Call this first to learn what the device can do.",
+        ToolRisk.READ,
     ) {
-        val info = bridge.deviceInfo() + ("mode" to bridge.mode.name.lowercase())
-        val json = info.toJsonObject()
-        CallToolResult(
-            content = listOf(TextContent(json.toString())),
-            structuredContent = json,
+        val info = ctx.bridge.deviceInfo() + mapOf(
+            "mode" to ctx.bridge.mode.name.lowercase(),
+            "screen_tools" to (ctx.bridge.screen != null),
+            "owner_active" to ctx.policy.ownerActive(),
+            "airi_version" to AIRI_VERSION,
         )
+        val json = info.toJsonObject()
+        CallToolResult(content = listOf(TextContent(json.toString())), structuredContent = json)
     }
 
+    server.registerScreenTools(ctx)
+    server.registerAppTools(ctx)
     return server
 }
 

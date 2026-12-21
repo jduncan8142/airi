@@ -9,15 +9,25 @@ Plan agreed 2026-12-21. Design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - [x] App skeleton: foreground service, accessibility service stub, mode toggle
 - [x] `airi-server` FastAPI skeleton with tests
 - [x] CI: core tests, debug APK build and artifact, server lint and tests
-- [ ] First green CI run on the PR
+- [x] First green CI run on the PR
 
 ## Step 2: Android core (LAN only)
-- [ ] Setup wizard (mode, permissions, battery-optimisation exemption)
-- [ ] Token in Keystore-backed storage; QR pairing payload; optional LAN listener with TLS
-- [ ] `screen_read` (pruned tree, refs, epoch, compact text) + `screen_screenshot` (annotate)
-- [ ] `ui_tap`, `ui_type`, `ui_swipe`, `ui_scroll`, `ui_key`, `ui_wait`, `app_list`, `app_launch`
-- [ ] Presence detection + hold/confirm/deny policy; overlay pill; kill switch tile
-- [ ] Audit log
+PR A (tools + policy):
+- [x] Core UI model, compact formatter, ref/epoch validation, STALE_REF with fresh observation
+- [x] `screen_read` + `screen_screenshot` (annotated refs)
+- [x] `ui_tap`, `ui_type`, `ui_swipe`, `ui_scroll`, `ui_key`, `ui_wait`, `app_list`, `app_launch`
+- [x] Policy engine: per-tool allow/confirm/deny, presence hold/confirm/deny, pause
+- [x] Android: accessibility bridge, presence tracking, notification confirmations, overlay pill, QS pause tile
+- [x] Audit log (memory + rotating file), shown in app
+- [ ] On-device smoke test (needs a phone)
+
+PR B (setup + pairing):
+- [x] Setup wizard (mode, notifications, accessibility, battery exemption, presence policy)
+- [x] Token encrypted with a Keystore AES-GCM key; rotation
+- [x] Pairing screen: QR payload, `claude mcp add` command, mcpServers JSON
+- [x] Optional LAN listener (plain HTTP + bearer, opt-in with warning; TLS comes via relay in step 4)
+- [x] Browser Origin restricted to localhost (DNS-rebinding / CSRF guard)
+- [x] Tool catalog + per-tool allow/confirm/deny screen
 
 ## Step 3: Data tools
 - [ ] Notifications (list/open/dismiss/reply)
