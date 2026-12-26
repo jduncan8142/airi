@@ -1,5 +1,11 @@
 package dev.airi.core
 
+import dev.airi.core.data.ContactsController
+import dev.airi.core.data.FileController
+import dev.airi.core.data.LocationController
+import dev.airi.core.data.NotificationController
+import dev.airi.core.data.PhoneController
+import dev.airi.core.data.SmsController
 import dev.airi.core.screen.ScreenSnapshot
 
 /** Operating mode chosen during setup. See docs/ARCHITECTURE.md section 1. */
@@ -19,6 +25,14 @@ interface DeviceBridge {
     val screen: ScreenController?
 
     val apps: AppController
+
+    // Data providers: null when the needed permission is missing, which hides their tools.
+    val notifications: NotificationController? get() = null
+    val sms: SmsController? get() = null
+    val contacts: ContactsController? get() = null
+    val phone: PhoneController? get() = null
+    val location: LocationController? get() = null
+    val files: FileController? get() = null
 }
 
 /** Thrown by controllers; surfaced to the agent as `isError` results with [code]. */

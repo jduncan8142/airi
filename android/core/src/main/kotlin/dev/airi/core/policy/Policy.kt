@@ -12,6 +12,9 @@ enum class ToolRisk {
     /** Drives the shared screen (taps, typing, launching apps). Subject to owner presence in user mode. */
     UI_ACTION,
 
+    /** Changes local, low-impact state without touching the screen (e.g. dismiss a notification). */
+    MODIFY,
+
     /** Sends data off-device or changes data (SMS send, file write, intents). */
     SENSITIVE,
 
@@ -56,7 +59,7 @@ class PolicyEngine(
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     fun defaultDecision(mode: AiriMode, risk: ToolRisk): Decision = when (risk) {
-        ToolRisk.READ, ToolRisk.UI_ACTION -> Decision.ALLOW
+        ToolRisk.READ, ToolRisk.UI_ACTION, ToolRisk.MODIFY -> Decision.ALLOW
         ToolRisk.SENSITIVE -> if (mode == AiriMode.USER) Decision.CONFIRM else Decision.ALLOW
         ToolRisk.CRITICAL -> Decision.CONFIRM
     }

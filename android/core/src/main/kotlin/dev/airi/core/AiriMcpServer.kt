@@ -4,6 +4,7 @@ import dev.airi.core.policy.ToolRisk
 import dev.airi.core.tools.ToolContext
 import dev.airi.core.tools.airiTool
 import dev.airi.core.tools.registerAppTools
+import dev.airi.core.tools.registerDataTools
 import dev.airi.core.tools.registerScreenTools
 import io.modelcontextprotocol.kotlin.sdk.server.Server
 import io.modelcontextprotocol.kotlin.sdk.server.ServerOptions
@@ -16,7 +17,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 
-const val AIRI_VERSION = "0.2.0"
+const val AIRI_VERSION = "0.3.0"
 
 /**
  * Builds the MCP [Server] with every tool currently available. The HTTP layer is stateless and
@@ -41,6 +42,12 @@ fun createAiriMcpServer(ctx: ToolContext): Server {
         val info = ctx.bridge.deviceInfo() + mapOf(
             "mode" to ctx.bridge.mode.name.lowercase(),
             "screen_tools" to (ctx.bridge.screen != null),
+            "notifications" to (ctx.bridge.notifications != null),
+            "sms" to (ctx.bridge.sms != null),
+            "contacts" to (ctx.bridge.contacts != null),
+            "phone" to (ctx.bridge.phone != null),
+            "location" to (ctx.bridge.location != null),
+            "files" to (ctx.bridge.files?.rootLabel),
             "owner_active" to ctx.policy.ownerActive(),
             "airi_version" to AIRI_VERSION,
         )
@@ -50,6 +57,7 @@ fun createAiriMcpServer(ctx: ToolContext): Server {
 
     server.registerScreenTools(ctx)
     server.registerAppTools(ctx)
+    server.registerDataTools(ctx)
     return server
 }
 

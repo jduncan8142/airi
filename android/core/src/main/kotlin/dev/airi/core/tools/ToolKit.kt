@@ -123,7 +123,7 @@ fun Server.airiTool(
         toolAnnotations = ToolAnnotations(
             title = title,
             readOnlyHint = risk == ToolRisk.READ,
-            destructiveHint = risk == ToolRisk.SENSITIVE || risk == ToolRisk.CRITICAL,
+            destructiveHint = risk == ToolRisk.MODIFY || risk == ToolRisk.SENSITIVE || risk == ToolRisk.CRITICAL,
             openWorldHint = false,
         ),
     ) { request ->
