@@ -53,6 +53,7 @@
         <activity android:name=".PairingActivity" android:exported="false" />
         <activity android:name=".PolicyActivity" android:exported="false" />
         <activity android:name=".DataAccessActivity" android:exported="false" />
+        <activity android:name=".RelayActivity" android:exported="false" />
 
         <service
             android:name=".data.AiriNotificationListener"
