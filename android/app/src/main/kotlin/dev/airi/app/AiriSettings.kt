@@ -5,6 +5,7 @@ import dev.airi.core.AiriMode
 import dev.airi.core.policy.Decision
 import dev.airi.core.policy.OwnerActivePolicy
 import dev.airi.core.policy.PolicyConfig
+import dev.airi.core.relay.RelayRegistration
 import java.security.SecureRandom
 import java.util.Base64
 
@@ -47,6 +48,26 @@ class AiriSettings(context: Context) {
         get() = prefs.getBoolean(KEY_LAN, false)
         set(value) = prefs.edit().putBoolean(KEY_LAN, value).apply()
 
+    /** Relay pairing (step 4). All three are set together, or none. */
+    var relay: RelayRegistration?
+        get() {
+            val url = prefs.getString(KEY_RELAY_URL, null) ?: return null
+            val id = prefs.getString(KEY_RELAY_DEVICE, null) ?: return null
+            val mcp = prefs.getString(KEY_RELAY_MCP, null) ?: return null
+            return RelayRegistration(url, id, mcp)
+        }
+        set(value) {
+            prefs.edit().apply {
+                if (value == null) {
+                    remove(KEY_RELAY_URL); remove(KEY_RELAY_DEVICE); remove(KEY_RELAY_MCP)
+                } else {
+                    putString(KEY_RELAY_URL, value.relayUrl)
+                    putString(KEY_RELAY_DEVICE, value.deviceId)
+                    putString(KEY_RELAY_MCP, value.mcpUrl)
+                }
+            }.apply()
+        }
+
     val token: String
         @Synchronized get() {
             prefs.getString(KEY_TOKEN_ENC, null)?.let { SecureStore.decrypt(it) }?.let { return it }
@@ -75,5 +96,8 @@ class AiriSettings(context: Context) {
         const val KEY_TOKEN_ENC = "token_enc"
         const val KEY_SETUP_DONE = "setup_done"
         const val KEY_LAN = "lan"
+        const val KEY_RELAY_URL = "relay_url"
+        const val KEY_RELAY_DEVICE = "relay_device"
+        const val KEY_RELAY_MCP = "relay_mcp"
     }
 }
