@@ -50,10 +50,17 @@ class RegisterRequest(BaseModel):
 
 
 def client_ip(request: Request, settings: Settings) -> str:
+    """Client IP for rate limiting.
+
+    Behind one reverse proxy (Caddy, Nginx Proxy Manager) the proxy appends the real peer
+    to X-Forwarded-For, so the right-most entry is the only one a client can't forge.
+    """
     if settings.trust_proxy:
         fwd = request.headers.get("x-forwarded-for")
         if fwd:
-            return fwd.split(",")[0].strip()
+            last = fwd.split(",")[-1].strip()
+            if last:
+                return last
     return request.client.host if request.client else "unknown"
 
 
@@ -197,7 +204,9 @@ def run(argv: list[str] | None = None) -> None:
             create_app(settings),
             host=getattr(args, "host", "0.0.0.0"),
             port=getattr(args, "port", 8080),
-            proxy_headers=settings.trust_proxy,
+            # client_ip() reads X-Forwarded-For itself; uvicorn only trusts 127.0.0.1,
+            # which never matches a proxy in another container.
+            proxy_headers=False,
             ws_ping_interval=30,
             ws_ping_timeout=30,
         )
