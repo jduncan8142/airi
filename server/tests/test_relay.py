@@ -144,6 +144,34 @@ async def test_repeated_401_gets_rate_limited(make_relay, phone):
 
 
 @pytest.mark.anyio
+async def test_rate_limit_ignores_spoofed_forwarded_for(make_relay, phone):
+    """A client can prepend fake X-Forwarded-For entries; the proxy-added last one counts."""
+    relay = make_relay(auth_fail_limit=2)
+    register(relay, phone)
+    ws = await phone.connect(relay)
+    await ws.recv()
+
+    async def handler(req):
+        return 401, {"content-type": "text/plain"}, [b"unauthorized"]
+
+    serving = asyncio.create_task(phone.serve(ws, handler))
+    async with httpx.AsyncClient() as client:
+        codes = [
+            (
+                await client.post(
+                    f"{relay.base}/d/{phone.device_id}/mcp",
+                    content=b"x",
+                    headers={"x-forwarded-for": f"10.0.0.{i}, 203.0.113.7"},
+                )
+            ).status_code
+            for i in range(4)
+        ]
+    assert codes == [401, 401, 429, 429]
+    serving.cancel()
+    await ws.close()
+
+
+@pytest.mark.anyio
 async def test_device_timeout(make_relay, phone):
     relay = make_relay(response_timeout=0.5)
     register(relay, phone)

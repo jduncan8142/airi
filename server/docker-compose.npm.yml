@@ -1,0 +1,18 @@
+# Relay only, for hosts that already run a TLS reverse proxy such as Nginx Proxy Manager.
+# 1. Set AIRI_DOMAIN (the public hostname NPM will serve) in .env.
+# 2. docker compose -f docker-compose.npm.yml up -d
+# 3. Add an NPM proxy host for AIRI_DOMAIN -> http://<this host>:${AIRI_PORT:-8080}
+#    with Websockets Support on (see README "Behind Nginx Proxy Manager").
+services:
+  relay:
+    build: .
+    restart: unless-stopped
+    environment:
+      AIRI_PUBLIC_URL: https://${AIRI_DOMAIN:?set AIRI_DOMAIN}
+    ports:
+      - "${AIRI_PORT:-8080}:8080"
+    volumes:
+      - airi-data:/data
+
+volumes:
+  airi-data:
