@@ -40,8 +40,12 @@ PR B (setup + pairing):
 - [ ] Later: MMS, SAF folder grants (no all-files), notification history persistence
 
 ## Step 4: airi-server relay
-- [ ] Tunnel protocol + device-key auth
-- [ ] `/d/{id}/mcp` forwarding with streaming
-- [ ] OAuth 2.1 (metadata, authorize, token, CIMD + DCR fallback)
-- [ ] Grant approval on phone; device-bound tokens
-- [ ] Container image + deploy docs
+- [x] Enrollment codes + device registration (Keystore EC P-256 key)
+- [x] Tunnel protocol + signed-challenge auth, reconnect with backoff
+- [x] `/d/{id}/mcp` forwarding with streaming, multiplexing, cancel, timeouts
+- [x] 401 brute-force throttling per client IP
+- [x] Phone: tunnel client proxies to local server (same auth/policy), Remote access screen
+- [x] Container image, Caddy compose, deploy docs, CLI (enroll/devices/revoke)
+- [ ] On-device + real-relay smoke test
+- [ ] Follow-up: OAuth 2.1 (metadata, authorize, token, CIMD + DCR fallback) for claude.ai connectors
+- [ ] Follow-up: per-agent grants approved on phone; device-bound tokens

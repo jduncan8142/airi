@@ -33,7 +33,12 @@ class MainActivity : UiActivity() {
                     appendLine("Server: " + if (AiriService.running) "running" else "stopped")
                     appendLine("Agent: " + if (s.paused) "PAUSED" else "active")
                     appendLine("Screen access: " + if (AiriAccessibilityService.isConnected) "on" else "off")
-                    append("Network: " + if (s.lanEnabled) "LAN (${lanAddresses().joinToString()})" else "this phone only")
+                    appendLine("Network: " + if (s.lanEnabled) "LAN (${lanAddresses().joinToString()})" else "this phone only")
+                    append("Remote access: " + when {
+                        s.relay == null -> "off"
+                        AiriService.tunnelState == dev.airi.core.relay.TunnelState.Online -> "online"
+                        else -> "offline"
+                    })
                 },
             )
             button(if (AiriService.running) "Stop server" else "Start server") {
@@ -42,6 +47,7 @@ class MainActivity : UiActivity() {
             }
             button(if (s.paused) "Resume agent" else "Pause agent") { s.paused = !s.paused; render() }
             button("Connect an agent") { startActivity(Intent(this@MainActivity, PairingActivity::class.java)) }
+            button("Remote access") { startActivity(Intent(this@MainActivity, RelayActivity::class.java)) }
             button("Data access") { startActivity(Intent(this@MainActivity, DataAccessActivity::class.java)) }
             button("Tool permissions") { startActivity(Intent(this@MainActivity, PolicyActivity::class.java)) }
             button(if (s.lanEnabled) "Disable LAN access" else "Enable LAN access (trusted networks only)") {

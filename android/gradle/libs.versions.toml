@@ -13,6 +13,8 @@ ktor-bom = { module = "io.ktor:ktor-bom", version.ref = "ktor" }
 ktor-server-cio = { module = "io.ktor:ktor-server-cio" }
 ktor-server-core = { module = "io.ktor:ktor-server-core" }
 ktor-client-cio = { module = "io.ktor:ktor-client-cio" }
+ktor-client-websockets = { module = "io.ktor:ktor-client-websockets" }
+ktor-server-websockets = { module = "io.ktor:ktor-server-websockets" }
 mcp-server = { module = "io.modelcontextprotocol:kotlin-sdk-server", version.ref = "mcp" }
 coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
 coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }

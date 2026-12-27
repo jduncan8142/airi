@@ -1,0 +1,7 @@
+{$AIRI_DOMAIN} {
+	encode gzip
+	reverse_proxy relay:8080 {
+		# Stream MCP responses (SSE) without buffering.
+		flush_interval -1
+	}
+}

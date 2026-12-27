@@ -147,11 +147,15 @@ Stock Android does not allow agent UI actions on a hidden display, so actions in
 
 ## 7. airi-server relay
 
-- **Stack:** Python 3.12+, FastAPI and Uvicorn, SQLite (pluggable). Ships as a single container image.
-- **Device tunnel:** the phone connects to `wss://<host>/v1/tunnel` and authenticates by signing a challenge with its device key. Frames are JSON envelopes `{id, kind: request|response|stream|cancel, payload}` that carry the HTTP request or response, including streamed SSE chunks.
-- **Agent endpoint:** `https://<host>/d/<device_id>/mcp`. The relay checks OAuth, mints the device-bound token, forwards the request over the tunnel, and streams the response back. If the device is offline it returns `503` with `Retry-After`.
-- **OAuth endpoints:** `/.well-known/oauth-protected-resource`, `/.well-known/oauth-authorization-server`, `/authorize`, `/token`, `/register`. During `/authorize`, the relay asks the phone to approve the grant (push over the tunnel) and waits.
-- **Hosting:** self-host on any VPS or container platform. A hosted instance is a possible later step, not part of v1.
+Implemented in step 4. Operator docs: [server/README.md](../server/README.md).
+
+- **Stack:** Python 3.12+, FastAPI and Uvicorn, SQLite. Ships as a container, fronted by Caddy for automatic TLS.
+- **Pairing:** the operator runs `airi-server enroll`, which prints a one-time code (valid 10 minutes) as `airi://enroll?relay=…&code=…`. The phone creates a non-exportable EC P-256 key in the Android Keystore. It then calls `POST /v1/devices/register {code, name, public_key}` and gets back `{device_id, mcp_url}`. The device id is 128-bit random.
+- **Tunnel:** the phone connects to `wss://<host>/v1/tunnel`. The relay sends a 32-byte nonce, and the phone signs `nonce || device_id` with ECDSA-SHA256. After that, JSON frames (`req`, `res`, `data`, `end`, `error`, `cancel`) multiplex HTTP exchanges with base64 bodies. A new connection from a device replaces its old one. WebSocket pings run every 30 s. The phone reconnects with exponential backoff, from 1 s up to 60 s.
+- **Agent endpoint:** `https://<host>/d/<device_id>/mcp`. The relay strips hop-by-hop headers, forwards the request, and streams the response back, so SSE works. If the device is offline it returns `503` with `Retry-After`. If the phone doesn't start answering within 120 s it returns `504` and sends `cancel` to the phone.
+- **Phone side:** the tunnel client forwards each request to its own local server at `http://127.0.0.1:8765/mcp`. Relayed traffic therefore goes through exactly the same bearer check, policy engine, confirmations and audit log as local traffic. Only `/mcp` is reachable through the tunnel.
+- **Trust model:** the relay is something you host yourself, and it terminates TLS. It never stores agent tokens, but a compromised relay could see them in transit. Rotating the token on the phone revokes every agent at once. The relay also throttles brute force: 20 `401`s from one client IP within 10 minutes means `429`s, and those requests never reach the phone.
+- **Deferred:** OAuth 2.1 authorization server (needed for clients such as claude.ai custom connectors that can't send static headers), per-agent grants approved on the phone, and end-to-end encryption between agent and phone.
 
 ## 8. Repo layout
 

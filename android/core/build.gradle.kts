@@ -20,8 +20,10 @@ dependencies {
     api(libs.mcp.server)
     api(libs.ktor.server.core)
     implementation(libs.ktor.server.cio)
+    implementation(libs.ktor.client.cio)
+    implementation(libs.ktor.client.websockets)
 
-    testImplementation(libs.ktor.client.cio)
+    testImplementation(libs.ktor.server.websockets)
     testImplementation(libs.coroutines.test)
     testImplementation(libs.junit.jupiter)
     testImplementation(kotlin("test"))

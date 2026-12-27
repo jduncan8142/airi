@@ -17,17 +17,21 @@ class PairingActivity : UiActivity() {
     private fun render(reveal: Boolean) {
         val s = app.settings
         val host = if (s.lanEnabled) lanAddresses().firstOrNull() ?: "127.0.0.1" else "127.0.0.1"
-        val info = PairingInfo("http://$host:${AiriService.PORT}/mcp", s.token, Build.MODEL)
+        val relay = s.relay
+        val url = relay?.mcpUrl ?: "http://$host:${AiriService.PORT}/mcp"
+        val info = PairingInfo(url, s.token, Build.MODEL)
         page {
             title("Connect an agent")
-            if (!s.lanEnabled) {
+            if (relay != null) {
+                body("Remote access is on: agents connect through your relay from anywhere.")
+            } else if (!s.lanEnabled) {
                 body(
                     "The server only listens on this phone (127.0.0.1). From a computer, connect over USB with:\n" +
                         "adb forward tcp:${AiriService.PORT} tcp:${AiriService.PORT}\n" +
-                        "Remote access over the internet arrives with the relay (step 4).",
+                        "For access from anywhere, set up Remote access on the home screen.",
                 )
             } else {
-                body("LAN mode is on. Use only on a network you trust: traffic is plain HTTP until the relay ships.")
+                body("LAN mode is on. Use only on a network you trust: LAN traffic is plain HTTP. Remote access through the relay is encrypted.")
             }
             if (!reveal) {
                 body("The token grants full control of this phone under your policy. Reveal it only on a screen nobody else can see.")

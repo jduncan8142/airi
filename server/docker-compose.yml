@@ -1,0 +1,30 @@
+# Relay behind Caddy, which gets and renews a TLS certificate automatically.
+# 1. Point a DNS A/AAAA record (e.g. relay.example.com) at this host.
+# 2. Set AIRI_DOMAIN below (or in .env), open ports 80 and 443.
+# 3. docker compose up -d
+services:
+  relay:
+    build: .
+    restart: unless-stopped
+    environment:
+      AIRI_PUBLIC_URL: https://${AIRI_DOMAIN:?set AIRI_DOMAIN}
+    volumes:
+      - airi-data:/data
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      AIRI_DOMAIN: ${AIRI_DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on:
+      - relay
+
+volumes:
+  airi-data:
+  caddy-data:
