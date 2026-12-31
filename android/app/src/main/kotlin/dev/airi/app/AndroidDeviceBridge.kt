@@ -84,7 +84,11 @@ class AndroidDeviceBridge(
             else -> "other"
         }
         val svc = AiriAccessibilityService.instance
+        val appVersion = runCatching {
+            context.packageManager.getPackageInfo(context.packageName, 0).let { "${it.versionName} (${it.longVersionCode})" }
+        }.getOrNull()
         return mapOf(
+            "app_version" to appVersion,
             "manufacturer" to Build.MANUFACTURER,
             "model" to Build.MODEL,
             "android_sdk" to Build.VERSION.SDK_INT,
