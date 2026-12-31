@@ -139,6 +139,16 @@ class AiriHttpTest {
     }
 
     @Test
+    fun screenReadWaitsForWindowTransitionToSettle() = runBlocking {
+        val bridge = FakeBridge()
+        bridge.screen!!.transitionFrames = 2
+        start(testContext(bridge))
+        val (err, text) = call("screen_read")
+        assertFalse(err, text)
+        assertContains(text, "[epoch] 3") // two mid-transition reads were discarded
+    }
+
+    @Test
     fun tapWithCurrentEpochSucceeds() = runBlocking {
         val bridge = FakeBridge()
         start(testContext(bridge))
