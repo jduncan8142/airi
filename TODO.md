@@ -49,3 +49,8 @@ PR B (setup + pairing):
 - [ ] On-device + real-relay smoke test
 - [ ] Follow-up: OAuth 2.1 (metadata, authorize, token, CIMD + DCR fallback) for claude.ai connectors
 - [ ] Follow-up: per-agent grants approved on phone; device-bound tokens
+
+## Releases
+- [x] Stable signing config, key setup script, tag-triggered release workflow
+- [ ] Create the signing key and repo secrets (`android/scripts/setup-signing-key.sh`)
+- [ ] First release: `v0.1.0-alpha.1`

@@ -10,7 +10,7 @@ AI Remote Interface: an Android app that exposes the phone as an MCP server, so 
 Status: all 4 planned steps are built: screen and UI control, data tools (notifications, SMS, contacts, calls, location, files) and the self-hosted internet relay. On-device testing is next.
 
 ## Try it
-1. Download `airi-debug-apk` from the latest CI run and install it (`adb install app-debug.apk`).
+1. Download the APK from the newest [release](https://github.com/jduncan8142/airi/releases) on your phone and install it. (Maintainers: see [docs/RELEASING.md](docs/RELEASING.md).)
 2. Open airi and follow the setup wizard (mode, notifications, accessibility, battery).
 3. On a computer connected by USB: `adb forward tcp:8765 tcp:8765`.
 4. In the app, tap **Connect an agent**, reveal the token, and copy the Claude Code command, e.g.
