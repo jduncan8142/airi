@@ -136,9 +136,11 @@ def create_app(settings: Settings | None = None, store: Store | None = None) -> 
         except (WebSocketDisconnect, RuntimeError, ValueError):
             pass
         finally:
-            hub.detach(conn)
-            store.touch(device_id)
-            log.info("device %s offline", device_id)
+            if hub.detach(conn):
+                store.touch(device_id)
+                log.info("device %s offline", device_id)
+            else:
+                log.info("device %s previous tunnel closed (replaced)", device_id)
 
     @app.api_route("/d/{device_id}/mcp", methods=["GET", "POST", "DELETE"])
     async def device_mcp(device_id: str, request: Request) -> Response:

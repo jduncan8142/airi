@@ -79,10 +79,13 @@ class TunnelHub:
             with contextlib.suppress(Exception):
                 await old.ws.close(code=4000, reason="replaced")
 
-    def detach(self, conn: DeviceConnection) -> None:
-        if self._conns.get(conn.device_id) is conn:
+    def detach(self, conn: DeviceConnection) -> bool:
+        """Removes ``conn``; returns False if a newer tunnel had already replaced it."""
+        current = self._conns.get(conn.device_id) is conn
+        if current:
             del self._conns[conn.device_id]
         conn.fail_all()
+        return current
 
     async def pump(self, conn: DeviceConnection) -> None:
         """Reads frames from the device until it disconnects."""
