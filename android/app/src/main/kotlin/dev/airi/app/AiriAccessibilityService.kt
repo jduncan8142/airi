@@ -33,6 +33,8 @@ class AiriAccessibilityService : AccessibilityService() {
 
     @Volatile
     var currentActivity: String? = null
+    /** Package that [currentActivity] belongs to, so a stale class name can be detected. */
+    var currentActivityPackage: String? = null
         private set
 
     private val unlockReceiver = object : BroadcastReceiver() {
@@ -56,6 +58,7 @@ class AiriAccessibilityService : AccessibilityService() {
                 !cls.startsWith("android.view.")
             ) {
                 currentActivity = cls
+                currentActivityPackage = event.packageName.toString()
             }
         }
         if (event.packageName == packageName) return

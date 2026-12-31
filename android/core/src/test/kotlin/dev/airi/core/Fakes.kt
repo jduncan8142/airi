@@ -16,12 +16,15 @@ class FakeScreen : ScreenController {
     var epoch = 0L
     val actions = mutableListOf<String>()
     var label = "Send"
+    /** Number of upcoming snapshots that look mid-transition (focus already on the launcher). */
+    var transitionFrames = 0
 
     override suspend fun snapshot(maxNodes: Int): ScreenSnapshot {
         epoch++
+        val focused = if (transitionFrames > 0) { transitionFrames--; "com.example.launcher" } else "com.example.chat"
         return ScreenSnapshot(
             epoch = epoch,
-            packageName = "com.example.chat",
+            packageName = focused,
             activity = "com.example.chat.MainActivity",
             width = 1080,
             height = 2400,

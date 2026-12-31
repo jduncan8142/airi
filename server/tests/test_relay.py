@@ -1,6 +1,7 @@
 import asyncio
 import base64
 import json
+import logging
 import time
 
 import httpx
@@ -187,7 +188,8 @@ async def test_device_timeout(make_relay, phone):
 
 
 @pytest.mark.anyio
-async def test_reconnect_replaces_old_tunnel(relay, phone):
+async def test_reconnect_replaces_old_tunnel(relay, phone, caplog):
+    caplog.set_level(logging.INFO)
     register(relay, phone)
     first = await phone.connect(relay)
     await first.recv()
@@ -196,6 +198,10 @@ async def test_reconnect_replaces_old_tunnel(relay, phone):
     with pytest.raises(ConnectionClosed):
         await asyncio.wait_for(first.recv(), 5)
     assert first.close_code == 4000
+    await asyncio.sleep(0.2)
+    # The replaced tunnel closing must not log the device as offline.
+    assert "previous tunnel closed" in caplog.text
+    assert f"device {phone.device_id} offline" not in caplog.text
     await second.close()
 
 

@@ -96,7 +96,9 @@ object AndroidScreenController : ScreenController {
         ScreenSnapshot(
             epoch = epochCounter.incrementAndGet(),
             packageName = active,
-            activity = svc.currentActivity,
+            // The class name only updates on some window events (launchers and the lock screen
+            // often send generic view classes), so drop it once another package has focus.
+            activity = svc.currentActivity?.takeIf { svc.currentActivityPackage == active },
             width = metrics.width(),
             height = metrics.height(),
             windows = uiWindows,
