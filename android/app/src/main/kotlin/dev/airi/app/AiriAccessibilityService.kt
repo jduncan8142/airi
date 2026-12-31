@@ -48,6 +48,16 @@ class AiriAccessibilityService : AccessibilityService() {
         ContextCompat.registerReceiver(
             this, unlockReceiver, IntentFilter(Intent.ACTION_USER_PRESENT), ContextCompat.RECEIVER_NOT_EXPORTED,
         )
+        // Second path back online after a reboot: the system re-binds enabled accessibility
+        // services at boot even where an OEM delays or drops BOOT_COMPLETED, and a bound
+        // accessibility service is exempt from background foreground-service start limits.
+        if ((applicationContext as AiriApp).settings.setupDone && !AiriService.running) {
+            try {
+                AiriService.start(this)
+            } catch (e: Exception) {
+                android.util.Log.w("airi", "Could not start service from accessibility connect", e)
+            }
+        }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
