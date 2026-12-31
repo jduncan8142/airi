@@ -29,6 +29,22 @@ jobs:
         with:
           name: airi-debug-apk
           path: android/app/build/outputs/apk/debug/*.apk
+      # Exercises the release signing path; the real key is only used in release.yml.
+      - name: Build release APK with a throwaway key
+        env:
+          AIRI_KEYSTORE_FILE: ${{ runner.temp }}/throwaway.p12
+          AIRI_KEYSTORE_PASSWORD: throwaway
+          AIRI_VERSION_NAME: 0.0.0-ci
+          AIRI_VERSION_CODE: "2"
+        run: |
+          keytool -genkeypair -keystore "$AIRI_KEYSTORE_FILE" -storetype PKCS12 \
+            -storepass:env AIRI_KEYSTORE_PASSWORD -alias airi -keyalg RSA -keysize 2048 \
+            -validity 1 -dname "CN=airi CI"
+          ./gradlew :app:assembleRelease --no-daemon
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          apk=app/build/outputs/apk/release/app-release.apk
+          "$tools/apksigner" verify --print-certs "$apk"
+          "$tools/aapt2" dump badging "$apk" | grep "versionCode='2' versionName='0.0.0-ci'"
 
   server:
     runs-on: ubuntu-latest

@@ -3,6 +3,10 @@ plugins {
     alias(libs.plugins.kotlin.android)
 }
 
+// Release signing and versioning come from the environment (see docs/RELEASING.md).
+// Without them, assembleRelease produces an unsigned APK.
+val releaseKeystore: String? = System.getenv("AIRI_KEYSTORE_FILE")
+
 android {
     namespace = "dev.airi.app"
     compileSdk = 36
@@ -11,12 +15,25 @@ android {
         applicationId = "dev.airi.app"
         minSdk = 30 // AccessibilityService.takeScreenshot()
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = System.getenv("AIRI_VERSION_CODE")?.toInt() ?: 1
+        versionName = System.getenv("AIRI_VERSION_NAME") ?: "0.1.0"
+    }
+
+    signingConfigs {
+        if (releaseKeystore != null) {
+            create("release") {
+                storeFile = file(releaseKeystore)
+                storeType = "PKCS12"
+                storePassword = System.getenv("AIRI_KEYSTORE_PASSWORD")
+                keyAlias = "airi"
+                keyPassword = System.getenv("AIRI_KEYSTORE_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = false
         }
     }
