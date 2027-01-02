@@ -6,6 +6,7 @@ import android.location.Address
 import android.location.Geocoder
 import android.location.Location
 import android.location.LocationManager
+import android.location.LocationRequest
 import android.os.Build
 import android.os.CancellationSignal
 import dev.airi.core.AiriToolException
@@ -44,16 +45,28 @@ class AndroidLocationController(private val context: Context) : LocationControll
         return withTimeoutOrNull(timeoutMs) {
             suspendCancellableCoroutine { cont ->
                 cont.invokeOnCancellation { signal.cancel() }
-                lm.getCurrentLocation(provider, signal, executor) { loc -> if (cont.isActive) cont.resume(loc) }
+                val done: (Location?) -> Unit = { loc -> if (cont.isActive) cont.resume(loc) }
+                if (Build.VERSION.SDK_INT >= 31) {
+                    // Without a request, getCurrentLocation may settle for a coarse network or cached
+                    // fix (seen on the S21: same point, 100 m accuracy, in 0.1 s). Ask for GPS quality.
+                    val req = LocationRequest.Builder(1_000L)
+                        .setQuality(LocationRequest.QUALITY_HIGH_ACCURACY)
+                        .setDurationMillis(timeoutMs)
+                        .build()
+                    lm.getCurrentLocation(provider, req, signal, executor) { done(it) }
+                } else {
+                    lm.getCurrentLocation(provider, signal, executor) { done(it) }
+                }
             }
         }.also { if (it == null) signal.cancel() }
     }
 
     override suspend fun get(fresh: Boolean, timeoutMs: Long, geocode: Boolean): LocationFix {
         if (!lm.isLocationEnabled) throw AiriToolException("LOCATION_OFF", "Location is turned off on the device")
+        var fallback = false
         val loc = if (fresh) {
             val provider = bestProvider() ?: throw AiriToolException("LOCATION_OFF", "No location provider is enabled")
-            current(provider, timeoutMs) ?: lastKnown()
+            current(provider, timeoutMs) ?: lastKnown()?.also { fallback = true }
         } else {
             lastKnown() ?: bestProvider()?.let { current(it, timeoutMs) }
         } ?: throw AiriToolException(
@@ -70,6 +83,7 @@ class AndroidLocationController(private val context: Context) : LocationControll
             timeMs = loc.time,
             provider = loc.provider,
             address = if (geocode) reverse(loc) else null,
+            lastKnownFallback = fallback,
         )
     }
 

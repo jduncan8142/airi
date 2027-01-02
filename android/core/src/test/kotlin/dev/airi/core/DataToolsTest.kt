@@ -83,9 +83,19 @@ class DataToolsTest {
         val read = call(ctx, "sms_read", buildJsonObject { put("thread_id", 7) }).second
         assertContains(read, "<+15551234>: hi")
         assertContains(read, "me: hello")
+        assertContains(read, "chat (RCS) messages may be missing")
         val loc = call(ctx, "location_get").second
         assertContains(loc, "lat=39.1 lon=-94.6 accuracy=12m")
         assertContains(loc, "address: 1 Main St")
+        assertFalse(loc.contains("last known"))
+    }
+
+    @Test
+    fun locationSaysWhenItFellBackToLastKnown() {
+        val bridge = FakeBridge()
+        bridge.location!!.fallback = true
+        val loc = call(testContext(bridge), "location_get").second
+        assertContains(loc, "no fresh fix within the timeout; this is the last known location")
     }
 
     @Test

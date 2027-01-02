@@ -134,24 +134,24 @@ private fun Server.registerSmsTools(ctx: ToolContext) {
 
     airiTool(
         ctx, "sms_threads", "SMS conversations",
-        "Lists SMS conversations, most recent first, with thread_id, contact, unread count and last message.",
+        "Lists SMS conversations, most recent first, with thread_id, contact, unread count and last message."+RCS_HINT,
         ToolRisk.READ,
         schema { integer("limit", "Max conversations (default 20, max 100)") },
     ) { a ->
         val threads = sms.threads((a.int("limit") ?: 20).coerceIn(1, 100))
-        if (threads.isEmpty()) return@airiTool text("no conversations")
+        if (threads.isEmpty()) return@airiTool text("no conversations\n$RCS_NOTE")
         text(
             UNTRUSTED + "\n" + threads.joinToString("\n") { t ->
                 "thread_id=${t.threadId} ${t.contactName?.let { "$it " } ?: ""}<${t.address}> " +
                     "${fmtTime(t.dateMs)} msgs=${t.messageCount}${if (t.unread > 0) " unread=${t.unread}" else ""} | " +
                     t.snippet.oneLine(160)
-            },
+            } + "\n" + RCS_NOTE,
         )
     }
 
     airiTool(
         ctx, "sms_read", "Read SMS conversation",
-        "Reads the latest messages of a conversation by thread_id or phone number, oldest first.",
+        "Reads the latest messages of a conversation by thread_id or phone number, oldest first."+RCS_HINT,
         ToolRisk.READ,
         schema {
             integer("thread_id", "Conversation id from sms_threads")
@@ -163,12 +163,12 @@ private fun Server.registerSmsTools(ctx: ToolContext) {
         val addr = a.string("address")
         if (tid == null && addr == null) Args.badArgs("Provide thread_id or address")
         val msgs = sms.read(tid, addr, (a.int("limit") ?: 30).coerceIn(1, 200))
-        if (msgs.isEmpty()) return@airiTool text("no messages")
+        if (msgs.isEmpty()) return@airiTool text("no messages\n$RCS_NOTE")
         text(
             UNTRUSTED + "\n" + msgs.joinToString("\n") { m ->
                 val who = if (m.box == "inbox") "<${m.address}>" else "me"
                 "${fmtTime(m.dateMs)} $who${if (m.box !in setOf("inbox", "sent")) " (${m.box})" else ""}: ${m.body.oneLine(1000)}"
-            },
+            } + "\n" + RCS_NOTE,
         )
     }
 
@@ -266,12 +266,21 @@ private fun Server.registerLocationTools(ctx: ToolContext) {
                 f.speedMps?.let { append(" speed=${"%.1f".format(it)}m/s") }
                 append(" age=${ageSec}s")
                 f.provider?.let { append(" provider=$it") }
+                if (f.lastKnownFallback) append("\nnote: no fresh fix within the timeout; this is the last known location")
                 f.address?.let { append("\naddress: $it") }
                 append("\nmap: https://maps.google.com/?q=${f.latitude},${f.longitude}")
             },
         )
     }
 }
+
+// S21 tool test: incoming texts in a live chat never reached the SMS store (likely RCS, which
+// Google Messages keeps to itself), while notifications_list did show them.
+private const val RCS_HINT =
+    " Only SMS/MMS in Android's message store: chat (RCS) messages in Google Messages may be missing." +
+        " Use notifications_list for new incoming messages, or open Google Messages on screen for the full conversation."
+private const val RCS_NOTE =
+    "note: chat (RCS) messages may be missing here; check notifications_list or Google Messages on screen."
 
 private fun FileEntry.line() =
     if (isDir) "$path/" else "$path  ${size}B  ${fmtTime(modifiedMs)}"

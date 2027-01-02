@@ -49,7 +49,8 @@ class FakeScreen : ScreenController {
 
     /** Frames returned by frameThumb, in order; the last one repeats. */
     var frames: List<IntArray> = listOf(IntArray(4))
-    private var frameIdx = 0
+    var frameIdx = 0
+        private set
     override suspend fun frameThumb(): IntArray = frames[minOf(frameIdx++, frames.lastIndex)]
 
     override suspend fun tap(target: TapTarget, longPress: Boolean) { actions += "tap $target long=$longPress" }
@@ -113,8 +114,12 @@ class FakePhone : PhoneController {
 }
 
 class FakeLocation : LocationController {
+    var fallback = false
     override suspend fun get(fresh: Boolean, timeoutMs: Long, geocode: Boolean) =
-        LocationFix(39.1, -94.6, 12f, null, null, null, System.currentTimeMillis(), "fused", if (geocode) "1 Main St" else null)
+        LocationFix(
+            39.1, -94.6, 12f, null, null, null, System.currentTimeMillis(), "fused",
+            if (geocode) "1 Main St" else null, lastKnownFallback = fallback,
+        )
 }
 
 class FakeBridge(

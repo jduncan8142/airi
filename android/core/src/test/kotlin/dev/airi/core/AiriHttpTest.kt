@@ -188,6 +188,30 @@ class AiriHttpTest {
     }
 
     @Test
+    fun waitStableNeedsTwoQuietPairsByDefault() = runBlocking {
+        val bridge = FakeBridge()
+        val screen = bridge.screen!!
+        // A pause before the animation starts must not count as settled.
+        screen.frames = listOf(IntArray(4) { 0 }, IntArray(4) { 0 }, IntArray(4) { 200 }, IntArray(4) { 200 })
+        start(testContext(bridge))
+        val (err, text) = call("ui_wait", buildJsonObject { put("stable", true) })
+        assertFalse(err, text)
+        assertContains(text, "stable after")
+        assertEquals(5, screen.frameIdx) // pairs: 0,0 | 0,200 reset | 200,200 | 200,200 -> settled
+    }
+
+    @Test
+    fun waitStableWithOneFrameReturnsOnFirstQuietPair() = runBlocking {
+        val bridge = FakeBridge()
+        val screen = bridge.screen!!
+        screen.frames = listOf(IntArray(4) { 0 }, IntArray(4) { 0 }, IntArray(4) { 200 })
+        start(testContext(bridge))
+        val (err, text) = call("ui_wait", buildJsonObject { put("stable", true); put("stable_frames", 1) })
+        assertFalse(err, text)
+        assertEquals(2, screen.frameIdx)
+    }
+
+    @Test
     fun tapWithCurrentEpochSucceeds() = runBlocking {
         val bridge = FakeBridge()
         start(testContext(bridge))
