@@ -86,6 +86,8 @@ data class LocationFix(
     val timeMs: Long,
     val provider: String?,
     val address: String? = null,
+    /** Set when a fresh fix was asked for but none arrived in time, so the last known one was returned. */
+    val lastKnownFallback: Boolean = false,
 )
 
 interface LocationController {

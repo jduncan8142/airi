@@ -114,8 +114,12 @@ class FakePhone : PhoneController {
 }
 
 class FakeLocation : LocationController {
+    var fallback = false
     override suspend fun get(fresh: Boolean, timeoutMs: Long, geocode: Boolean) =
-        LocationFix(39.1, -94.6, 12f, null, null, null, System.currentTimeMillis(), "fused", if (geocode) "1 Main St" else null)
+        LocationFix(
+            39.1, -94.6, 12f, null, null, null, System.currentTimeMillis(), "fused",
+            if (geocode) "1 Main St" else null, lastKnownFallback = fallback,
+        )
 }
 
 class FakeBridge(

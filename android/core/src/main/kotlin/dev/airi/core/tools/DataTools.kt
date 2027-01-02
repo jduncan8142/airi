@@ -266,6 +266,7 @@ private fun Server.registerLocationTools(ctx: ToolContext) {
                 f.speedMps?.let { append(" speed=${"%.1f".format(it)}m/s") }
                 append(" age=${ageSec}s")
                 f.provider?.let { append(" provider=$it") }
+                if (f.lastKnownFallback) append("\nnote: no fresh fix within the timeout; this is the last known location")
                 f.address?.let { append("\naddress: $it") }
                 append("\nmap: https://maps.google.com/?q=${f.latitude},${f.longitude}")
             },
