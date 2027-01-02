@@ -167,14 +167,30 @@ docs/           Architecture and design notes
 TODO.md         Progress tracker
 ```
 
-## 9. Roadmap
+## 9. Location triggers
+
+The phone starts a Claude run when it arrives at or leaves a place. Setup steps: [TRIGGERS.md](TRIGGERS.md).
+
+```
+place crossed ─▶ airi (phone) ── HTTPS: name, arrived/left, time ──▶ Claude scheduled task
+                     ▲                                                     │
+                     └──────── airi-server relay ◀── MCP, limited token ───┘
+```
+
+- **The phone calls Claude directly.** The relay isn't involved in the wake-up and never learns about places. The URL is pinned to `api.anthropic.com`, and the task's token can only start that one task. Coordinates are stored encrypted and never sent.
+- **Detection doesn't need Google Play services.** `PlaceWatcher` uses Android's `LocationManager` from the existing foreground service. It checks every 2 to 15 minutes depending on the distance to the nearest edge, and waits for the significant-motion sensor while the phone is still. A crossing needs two agreeing fixes. On phones with Google's services, Android's own location providers may be backed by them; airi doesn't control that.
+- **Google geofencing is opt-in** and off by default. The library is in the APK, but `GooglePlaces.kt` is the only file that uses it. Before opt-in it only checks whether Play services is installed. If it's missing or fails, airi goes back to Android's own location.
+- **Limited token.** Triggered runs use a second bearer token that exposes only the tools the owner picked (`device_info` by default). It works for an hour after a trigger starts a run, and otherwise gets `403`. The policy engine still applies, and the audit log marks these calls `trigger`.
+- **No duplicate runs.** The endpoint has no idempotency key, so airi retries only if it never connected, or on `429` and `503`. A lost answer isn't retried. Each place also has a cooldown.
+
+## 10. Roadmap
 
 1. **Spec and scaffold** (this doc, the repo skeleton, CI).
 2. **Android core, LAN only:** foreground service, MCP server, accessibility tools, setup wizard, bearer auth, presence policy.
 3. **Data tools:** notifications, SMS, location, files, then the phone tools (stretch); per-tool policy UI.
 4. **Relay:** `airi-server`, tunnel client, OAuth, grant approval on the phone.
 
-## 10. Open questions
+## 11. Open questions
 
 - Should the relay also offer end-to-end encryption between agent and device? Standard MCP clients only speak HTTPS, so this would need a client-side shim. Deferred.
 - Wireless ADB layer for agent mode: in scope for v2?

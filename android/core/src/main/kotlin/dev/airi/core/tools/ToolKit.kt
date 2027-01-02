@@ -49,7 +49,15 @@ class ToolContext(
     val now: () -> Long = System::currentTimeMillis,
     /** Delay after an action before observing, so the UI can settle. */
     val settleMs: Long = 350,
-)
+    /** When set, only these tools exist for the caller. Policy still applies on top. */
+    val onlyTools: Set<String>? = null,
+    /** Recorded in the audit log. */
+    val caller: String = "agent",
+) {
+    /** Same device and policy, but limited to [tools]. */
+    fun limitedTo(tools: Set<String>, caller: String) =
+        ToolContext(bridge, policy, audit, session, now, settleMs, tools, caller)
+}
 
 /** Typed accessors over tool arguments. Missing or mistyped values become BAD_ARGS. */
 class Args(val raw: JsonObject) {
@@ -123,6 +131,7 @@ fun Server.airiTool(
     handler: suspend (Args) -> CallToolResult,
 ) {
     require(ToolCatalog.risk(name) == risk) { "Tool '$name' must be in ToolCatalog with risk $risk" }
+    if (ctx.onlyTools?.contains(name) == false) return
     if (!ctx.policy.isVisible(name, risk)) return
     addTool(
         name = name,
@@ -153,7 +162,7 @@ fun Server.airiTool(
             outcome = "ERROR"
             errorResult("ERROR", e.message ?: e::class.simpleName ?: "error")
         } finally {
-            ctx.audit.record(AuditEntry(start, name, hashArgs(raw), outcome, ctx.now() - start))
+            ctx.audit.record(AuditEntry(start, name, hashArgs(raw), outcome, ctx.now() - start, ctx.caller))
         }
     }
 }

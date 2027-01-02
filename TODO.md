@@ -50,6 +50,15 @@ PR B (setup + pairing):
 - [ ] Follow-up: OAuth 2.1 (metadata, authorize, token, CIMD + DCR fallback) for claude.ai connectors
 - [ ] Follow-up: per-agent grants approved on phone; device-bound tokens
 
+## Location triggers
+Approved 2027-01-02. Design: ARCHITECTURE.md section 9, setup: docs/TRIGGERS.md.
+- [x] Limited token: chosen tools only, works for an hour after a trigger
+- [x] Places with arrive/leave, cooldown and log; restored after reboot
+- [x] Detection without Google Play services; Google geofencing as an opt-in
+- [x] Start a Claude scheduled task from the phone
+- [ ] Prove the full loop: task starts, run reaches airi with the limited token
+- [ ] On-device: real arrive/leave trips, battery drain, Samsung background limits
+
 ## Releases
 - [x] Stable signing config, key setup script, tag-triggered release workflow
 - [ ] Create the signing key and repo secrets (`android/scripts/setup-signing-key.sh`)

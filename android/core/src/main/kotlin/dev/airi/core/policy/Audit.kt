@@ -10,6 +10,8 @@ data class AuditEntry(
     /** "ok" or an error code such as DENIED, STALE_REF, ERROR. */
     val outcome: String,
     val durationMs: Long,
+    /** Which token was used: "agent" (full) or "trigger" (limited). */
+    val caller: String = "agent",
 )
 
 interface AuditSink {
