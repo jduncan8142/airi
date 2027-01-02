@@ -11,6 +11,7 @@ import dev.airi.app.data.AndroidLocationController
 import dev.airi.app.triggers.GooglePlaces
 import dev.airi.core.policy.Decision
 import dev.airi.core.tools.ToolCatalog
+import dev.airi.core.tools.resolveRecipient
 import dev.airi.core.triggers.ClaudeTask
 import dev.airi.core.triggers.FireResult
 import dev.airi.core.triggers.Place
@@ -103,6 +104,10 @@ class TriggersActivity : UiActivity() {
             )
             body("Tools: ${config.limitedTools.sorted().joinToString().ifEmpty { "none" }}")
             button("Choose tools") { chooseTools() }
+            val people = config.people
+            body("People it may text or look up: ${people.entries.joinToString { "${it.value} (${it.key})" }.ifEmpty { "nobody" }}")
+            button("Add a person") { addPerson() }
+            for ((number, label) in people) button("Remove $label") { config.people = config.people - number; render() }
             if (token == null) {
                 button("Create the limited token") { config.newLimitedToken(); render() }
             } else {
@@ -230,11 +235,34 @@ class TriggersActivity : UiActivity() {
         }
     }
 
+    private fun addPerson() {
+        editing = true
+        page {
+            title("Add a person")
+            body("Triggered runs can text this person without asking you. Each text shows a notification on this phone.")
+            val who = field("Contact name or phone number", "", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS)
+            val error = body("")
+            button("Add") {
+                val name = who.text.toString().trim()
+                scope.launch {
+                    try {
+                        val number = withContext(Dispatchers.IO) { resolveRecipient(name, app.tools.bridge.contacts) }
+                        config.people = config.people + (number to name)
+                        render()
+                    } catch (e: Exception) {
+                        error.text = "⚠️ ${e.message}"
+                    }
+                }
+            }
+            button("Cancel") { render() }
+        }
+    }
+
     private fun chooseTools() {
         editing = true
         page {
             title("Tools for triggered runs")
-            body("Pick as few as your task needs. Screen actions also show Claude what is on the screen. A run can read messages that other people wrote, so think twice before combining reading with sending.")
+            body("Pick as few as your task needs. Screen actions also show Claude what is on the screen, and they and notification replies can reach people who aren't on your list. A run can read messages that other people wrote, so think twice before combining reading with sending.")
             val chosen = config.limitedTools
             val boxes = mutableMapOf<String, CheckBox>()
             for ((group, defs) in ToolCatalog.all.groupBy { it.group }) {

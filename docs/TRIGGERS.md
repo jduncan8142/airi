@@ -42,6 +42,7 @@ Claude's task triggers are in research preview, so these screens may change. See
 ## Good to know
 
 - **Google Play services** is off unless you turn it on under "How places are detected".
-- **Tools that ask** (such as `sms_send` by default) still ask on the phone, and time out after 30 seconds.
+- **Texts** go out without a prompt, but only to people you add under "People it may text or look up". Give the run `contact_recent` and `sms_send`; it doesn't need `sms_read` or `call_log`. `contact_recent` can't see chat (RCS) messages you sent, so say in the prompt what to do about that.
+- **Tools that ask** (such as `files_write` by default) still ask on the phone, and time out after 30 seconds.
 - **Limits:** Claude allows 30 starts an hour for each task, and runs count towards your plan's usage.
 - **To stop everything:** turn triggers off, or pause airi.

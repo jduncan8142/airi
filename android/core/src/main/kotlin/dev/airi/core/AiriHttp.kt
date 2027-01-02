@@ -29,8 +29,14 @@ data class AiriHttpConfig(
     val limited: () -> LimitedAccess? = { null },
 )
 
-/** A token that only opens [tools], and only while [active]. */
-class LimitedAccess(val token: String, val tools: Set<String>, val active: Boolean)
+/** A token that only opens [LimitedAccess.tools], and only while [LimitedAccess.active]. */
+class LimitedAccess(
+    val token: String,
+    val tools: Set<String>,
+    val active: Boolean,
+    /** Phone numbers it may text or look up with contact_recent. */
+    val people: Set<String> = emptySet(),
+)
 
 private val LimitedKey = AttributeKey<LimitedAccess>("AiriLimitedAccess")
 
@@ -72,7 +78,7 @@ fun Application.airiModule(config: AiriHttpConfig, ctx: ToolContext) {
         allowedOrigins = listOf("http://localhost", "http://127.0.0.1", "http://[::1]"),
     ) {
         val limited = call.attributes.getOrNull(LimitedKey)
-        createAiriMcpServer(if (limited == null) ctx else ctx.limitedTo(limited.tools, "trigger"))
+        createAiriMcpServer(if (limited == null) ctx else ctx.limitedTo(limited.tools, limited.people, "trigger"))
     }
 }
 

@@ -1,5 +1,6 @@
 package dev.airi.core
 
+import dev.airi.core.policy.Decision
 import dev.airi.core.policy.PolicyConfig
 import dev.airi.core.tools.ToolContext
 import dev.airi.core.tools.createTestServerCall
@@ -32,10 +33,22 @@ class DataToolsTest {
     }
 
     @Test
-    fun smsSendNeedsConfirmationInUserMode() {
+    fun smsSendDoesNotAskByDefault() {
         val bridge = FakeBridge(mode = AiriMode.USER)
         val asked = mutableListOf<String>()
         val ctx = testContext(bridge, PolicyConfig(AiriMode.USER), asked = asked)
+        assertFalse(call(ctx, "sms_send", buildJsonObject { put("to", "Carol"); put("text", "hi") }).first)
+        assertTrue(asked.isEmpty())
+        assertEquals(1, bridge.sms!!.sent.size)
+    }
+
+    private val askFirst = PolicyConfig(AiriMode.USER, overrides = mapOf("sms_send" to Decision.CONFIRM))
+
+    @Test
+    fun smsSendAsksWhenSetToConfirm() {
+        val bridge = FakeBridge(mode = AiriMode.USER)
+        val asked = mutableListOf<String>()
+        val ctx = testContext(bridge, askFirst, asked = asked)
         val (err, text) = call(ctx, "sms_send", buildJsonObject { put("to", "Carol"); put("text", "hi") })
         assertFalse(err, text)
         assertEquals(listOf("sms_send"), asked)
@@ -45,7 +58,7 @@ class DataToolsTest {
     @Test
     fun smsSendDeclined() {
         val bridge = FakeBridge(mode = AiriMode.USER)
-        val ctx = testContext(bridge, PolicyConfig(AiriMode.USER), confirm = false)
+        val ctx = testContext(bridge, askFirst, confirm = false)
         val (err, text) = call(ctx, "sms_send", buildJsonObject { put("to", "Carol"); put("text", "hi") })
         assertTrue(err)
         assertContains(text, "NOT_CONFIRMED")

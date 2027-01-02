@@ -61,6 +61,13 @@ class TriggerSettings(context: Context) : TriggerStore {
         get() = prefs.getStringSet("limited_tools", setOf("device_info"))!!.filter { ToolCatalog.risk(it) != null }.toSet()
         set(v) = prefs.edit().putStringSet("limited_tools", v).apply()
 
+    /** People a run may text or look up: number to label. */
+    var people: Map<String, String>
+        get() = secret("people")?.lines()?.mapNotNull { l ->
+            l.split('\t', limit = 2).takeIf { it.size == 2 }?.let { it[0] to it[1] }
+        }?.toMap().orEmpty()
+        set(v) = putSecret("people", v.map { "${it.key}\t${it.value.replace(Regex("\\s+"), " ")}" }.joinToString("\n"))
+
     /** Null until the owner creates one. */
     @Volatile
     private var cachedToken: String? = secret("limited_token")
@@ -84,7 +91,7 @@ class TriggerSettings(context: Context) : TriggerStore {
         val t = cachedToken ?: return null
         val left = accessUntilMs - System.currentTimeMillis()
         // The upper bound keeps a clock change from leaving the window open for longer.
-        return LimitedAccess(t, limitedTools, enabled && left in 1..dev.airi.core.triggers.TriggerEngine.ACCESS_MS)
+        return LimitedAccess(t, limitedTools, enabled && left in 1..dev.airi.core.triggers.TriggerEngine.ACCESS_MS, people.keys)
     }
 
     // -- Log (names and times only, never positions) --

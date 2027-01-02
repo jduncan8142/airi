@@ -1,10 +1,14 @@
 package dev.airi.app
 
 import android.Manifest
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.media.AudioManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.BatteryManager
@@ -28,6 +32,7 @@ import dev.airi.core.data.NotificationController
 import dev.airi.core.data.PhoneController
 import dev.airi.core.data.RootedFileController
 import dev.airi.core.data.SmsController
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Exposes each provider only while its permission is granted, so tools/list always matches
@@ -73,6 +78,29 @@ class AndroidDeviceBridge(
 
     override val files: FileController?
         get() = if (Environment.isExternalStorageManager()) filesCtl else null
+
+    // Needs no permission. Covers phone calls and apps that use the in-call audio mode.
+    override val inCall: Boolean?
+        get() = context.getSystemService(AudioManager::class.java).mode.let {
+            it == AudioManager.MODE_IN_CALL || it == AudioManager.MODE_IN_COMMUNICATION
+        }
+
+    override fun notifyOwner(title: String, text: String) {
+        if (!has(Manifest.permission.POST_NOTIFICATIONS)) return
+        val nm = context.getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(NotificationChannel("airi_activity", "Triggered runs", NotificationManager.IMPORTANCE_DEFAULT))
+        nm.notify(
+            noticeIds.incrementAndGet(),
+            Notification.Builder(context, "airi_activity")
+                .setSmallIcon(android.R.drawable.ic_menu_manage)
+                .setContentTitle(title)
+                .setContentText(text)
+                .setStyle(Notification.BigTextStyle().bigText(text))
+                .build(),
+        )
+    }
+
+    private val noticeIds = AtomicInteger(5_000_000)
 
     override suspend fun deviceInfo(): Map<String, Any?> {
         val battery = context.getSystemService(BatteryManager::class.java)

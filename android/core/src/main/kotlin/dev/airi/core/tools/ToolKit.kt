@@ -51,12 +51,14 @@ class ToolContext(
     val settleMs: Long = 350,
     /** When set, only these tools exist for the caller. Policy still applies on top. */
     val onlyTools: Set<String>? = null,
+    /** When set, sms_send and contact_recent work only for these numbers. */
+    val onlyPeople: Set<String>? = null,
     /** Recorded in the audit log. */
     val caller: String = "agent",
 ) {
-    /** Same device and policy, but limited to [tools]. */
-    fun limitedTo(tools: Set<String>, caller: String) =
-        ToolContext(bridge, policy, audit, session, now, settleMs, tools, caller)
+    /** Same device and policy, but limited to [tools] and [people]. */
+    fun limitedTo(tools: Set<String>, people: Set<String>, caller: String) =
+        ToolContext(bridge, policy, audit, session, now, settleMs, tools, people, caller)
 }
 
 /** Typed accessors over tool arguments. Missing or mistyped values become BAD_ARGS. */

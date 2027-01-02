@@ -49,7 +49,7 @@ class DataAccessActivity : UiActivity() {
             }
 
             val sms = has(Manifest.permission.READ_SMS, Manifest.permission.SEND_SMS)
-            body("${mark(sms)} SMS: read conversations and send texts")
+            body("${mark(sms)} SMS: read conversations and send texts. Granting this lets agents send without a prompt here; to be asked each time, set sms_send to Confirm in Tool permissions")
             if (!sms) button("Grant SMS") { ask(Manifest.permission.READ_SMS, Manifest.permission.SEND_SMS) }
 
             val contacts = has(Manifest.permission.READ_CONTACTS)
