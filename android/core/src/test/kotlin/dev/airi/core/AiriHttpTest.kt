@@ -162,6 +162,21 @@ class AiriHttpTest {
     }
 
     @Test
+    fun swipeCanWaitForStableFrameAndReturnScreenshot() = runBlocking {
+        val bridge = FakeBridge()
+        start(testContext(bridge))
+        call("screen_screenshot")
+        val (err, text) = call("ui_swipe", buildJsonObject {
+            put("x1", 46); put("y1", 512); put("x2", 92); put("y2", 512)
+            put("space", "screenshot"); put("wait_stable", true); put("screenshot", true)
+        })
+        assertFalse(err, text)
+        assertContains(text, "swiped; stable after")
+        assertContains(text, "[screenshot] 460x1024")
+        assertTrue(bridge.screen!!.actions.any { it == "swipe" })
+    }
+
+    @Test
     fun waitStableReturnsOnceFramesStopChanging() = runBlocking {
         val bridge = FakeBridge()
         bridge.screen!!.frames = listOf(IntArray(4) { 0 }, IntArray(4) { 200 }, IntArray(4) { 201 })

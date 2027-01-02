@@ -66,10 +66,34 @@ internal suspend fun ToolContext.checkRef(screen: ScreenController, ref: Int, ep
 private fun Args.observeFlag() = bool("observe") ?: true
 
 private suspend fun ToolContext.afterAction(screen: ScreenController, args: Args, done: String): CallToolResult {
+    if (args.bool("wait_stable") == true) {
+        val note = waitStable(screen, 5_000L)
+        if (args.bool("screenshot") == true) {
+            return CallToolResult(content = listOf<ContentBlock>(TextContent("$done; $note")) + screenshotBlocks(screen, args, null))
+        }
+        return text("$done; $note\n${observe(screen).second}")
+    }
+    if (args.bool("screenshot") == true) {
+        delay(settleMs)
+        return CallToolResult(content = listOf<ContentBlock>(TextContent(done)) + screenshotBlocks(screen, args, null))
+    }
     if (!args.observeFlag()) return text(done)
     delay(settleMs)
     val (_, obs) = observe(screen)
     return text("$done\n$obs")
+}
+
+/** Polls frame thumbnails until two in a row match; returns a short note. */
+internal suspend fun ToolContext.waitStable(screen: ScreenController, timeoutMs: Long): String {
+    val start = now()
+    var prev = screen.frameThumb() ?: return "stable wait unsupported"
+    while (now() - start < timeoutMs) {
+        delay(STABLE_POLL_MS)
+        val cur = screen.frameThumb() ?: break
+        if (thumbDiff(prev, cur) <= STABLE_DIFF) return "stable after ${now() - start}ms"
+        prev = cur
+    }
+    return "still changing after ${timeoutMs}ms"
 }
 
 private fun SchemaBuilder.refArgs() {
@@ -77,8 +101,11 @@ private fun SchemaBuilder.refArgs() {
     integer("epoch", "Epoch of the screen_read that produced the ref. Required with ref.")
 }
 
-private fun SchemaBuilder.observeArg() =
+private fun SchemaBuilder.observeArg() {
     boolean("observe", "Return a fresh screen observation after the action (default true)")
+    boolean("wait_stable", "After the action, wait until the picture stops changing (animations, falling tiles)")
+    boolean("screenshot", "Return a screenshot after the action instead of the element list")
+}
 
 fun Server.registerScreenTools(ctx: ToolContext) {
     val screen = ctx.bridge.screen ?: return
@@ -251,17 +278,8 @@ fun Server.registerScreenTools(ctx: ToolContext) {
     ) { args ->
         val timeout = (args.long("timeout_ms") ?: 5000L).coerceIn(0, 30_000)
         if (args.bool("stable") == true) {
-            val start = ctx.now()
-            var prev = screen.frameThumb()
-                ?: return@airiTool errorResult("UNSUPPORTED", "Frame capture is not available", "")
-            var settled = false
-            while (ctx.now() - start < timeout) {
-                delay(STABLE_POLL_MS)
-                val cur = screen.frameThumb() ?: break
-                if (thumbDiff(prev, cur) <= STABLE_DIFF) { settled = true; break }
-                prev = cur
-            }
-            val note = if (settled) "stable after ${ctx.now() - start}ms" else "still changing after ${timeout}ms"
+            if (screen.frameThumb() == null) return@airiTool errorResult("UNSUPPORTED", "Frame capture is not available", "")
+            val note = ctx.waitStable(screen, timeout)
             if (args.bool("screenshot") == true) {
                 return@airiTool CallToolResult(content = listOf<ContentBlock>(TextContent(note)) + ctx.screenshotBlocks(screen, args, null))
             }
