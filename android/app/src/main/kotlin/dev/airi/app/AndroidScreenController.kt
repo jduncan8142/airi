@@ -9,6 +9,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
+import android.os.SystemClock
 import android.graphics.Rect
 import android.os.Bundle
 import android.view.Display
@@ -145,8 +146,28 @@ object AndroidScreenController : ScreenController {
         else -> "other"
     }
 
-    override suspend fun screenshot(maxEdge: Int, quality: Int, annotate: ScreenSnapshot?): Screenshot {
-        val bmp = capture(retry = true)
+    /** Last full frame from frameThumb, reused by an immediately following screenshot. */
+    private var lastFrame: Bitmap? = null
+    private var lastFrameAt = 0L
+    private val frameLock = Any()
+
+    private fun takeCachedFrame(maxAgeMs: Long): Bitmap? = synchronized(frameLock) {
+        val f = lastFrame
+        lastFrame = null
+        if (f != null && SystemClock.elapsedRealtime() - lastFrameAt <= maxAgeMs) f else { f?.recycle(); null }
+    }
+
+    override suspend fun settledScreenshot(maxEdge: Int, quality: Int): Screenshot {
+        // The stability check has just captured a settled frame: reuse it rather than hit
+        // Android's ~333 ms screenshot interval limit with another capture.
+        val cached = takeCachedFrame(FRAME_REUSE_MS) ?: return screenshot(maxEdge, quality, null)
+        return encode(cached, maxEdge, quality, null)
+    }
+
+    override suspend fun screenshot(maxEdge: Int, quality: Int, annotate: ScreenSnapshot?): Screenshot =
+        encode(capture(retry = true), maxEdge, quality, annotate)
+
+    private suspend fun encode(bmp: Bitmap, maxEdge: Int, quality: Int, annotate: ScreenSnapshot?): Screenshot {
         return withContext(Dispatchers.Default) {
             val screenW = bmp.width
             val screenH = bmp.height
@@ -174,7 +195,11 @@ object AndroidScreenController : ScreenController {
         return withContext(Dispatchers.Default) {
             // 24x48 grayscale is enough to see balls or tiles moving, and cheap to compare.
             val small = Bitmap.createScaledBitmap(bmp, 24, 48, true)
-            bmp.recycle()
+            synchronized(frameLock) {
+                lastFrame?.recycle()
+                lastFrame = bmp
+                lastFrameAt = SystemClock.elapsedRealtime()
+            }
             val px = IntArray(24 * 48)
             small.getPixels(px, 0, 24, 0, 0, 24, 48)
             small.recycle()
@@ -185,10 +210,9 @@ object AndroidScreenController : ScreenController {
         }
     }
 
-    private suspend fun capture(retry: Boolean): Bitmap {
+    private suspend fun captureOnce(): Bitmap {
         val svc = svc()
-        return try {
-            suspendCancellableCoroutine { cont ->
+        return suspendCancellableCoroutine { cont ->
                 svc.takeScreenshot(
                     Display.DEFAULT_DISPLAY,
                     shotExecutor,
@@ -212,11 +236,20 @@ object AndroidScreenController : ScreenController {
                     },
                 )
             }
-        } catch (e: ScreenshotError) {
-            if (retry && e.errorCode == AccessibilityService.ERROR_TAKE_SCREENSHOT_INTERVAL_TIME_SHORT) {
-                delay(1_100)
-                capture(retry = false)
-            } else {
+    }
+
+    private suspend fun capture(retry: Boolean): Bitmap {
+        var attempt = 0
+        while (true) {
+            try {
+                return captureOnce()
+            } catch (e: ScreenshotError) {
+                val tooSoon = e.errorCode == AccessibilityService.ERROR_TAKE_SCREENSHOT_INTERVAL_TIME_SHORT
+                // Android allows one screenshot per ~333 ms; wait just past that, a few times.
+                if (retry && tooSoon && attempt++ < 3) {
+                    delay(SHOT_RETRY_MS)
+                    continue
+                }
                 val why = when (e.errorCode) {
                     AccessibilityService.ERROR_TAKE_SCREENSHOT_SECURE_WINDOW -> "the screen is protected (FLAG_SECURE)"
                     AccessibilityService.ERROR_TAKE_SCREENSHOT_INTERVAL_TIME_SHORT -> "screenshots requested too quickly"
@@ -228,6 +261,9 @@ object AndroidScreenController : ScreenController {
     }
 
     private class ScreenshotError(val errorCode: Int) : Exception("screenshot error $errorCode")
+
+    private const val SHOT_RETRY_MS = 350L
+    private const val FRAME_REUSE_MS = 600L
 
     private fun drawRefs(bmp: Bitmap, snap: ScreenSnapshot, scale: Float) {
         val canvas = Canvas(bmp)
