@@ -86,7 +86,12 @@ class TriggerManager(private val context: Context, settings: AiriSettings) {
 
     private fun watch(why: String?) {
         val t = tracker ?: return
-        val w = PlaceWatcher(context, t, onSides = { config.sides = it }, onCrossing = ::launchRun)
+        val w = PlaceWatcher(context, still = { t.still }, nextCheckMs = { t.nextCheckMs(it) }, onMoved = t::onMotion) { fix, _ ->
+            val before = t.sides
+            val crossings = t.onFix(fix, System.currentTimeMillis())
+            if (t.sides != before) config.sides = t.sides
+            crossings.forEach { (p, c) -> launchRun(p, c) }
+        }
         val provider = runCatching { w.start() }.onFailure { Log.w("airi", "place watcher", it) }.getOrNull()
         watcher = w
         status = when {

@@ -7,7 +7,9 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Typeface
 import android.view.View
+import android.view.WindowInsets
 import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.RadioButton
 import android.widget.RadioGroup
@@ -32,18 +34,29 @@ open class UiActivity : Activity() {
             setPadding(pad, pad, pad, pad)
             build()
         }
-        setContentView(ScrollView(this).apply { addView(col) })
+        window.setDecorFitsSystemWindows(false) // Android 15 and later force this, so do the same everywhere
+        setContentView(FrameLayout(this).apply {
+            addView(ScrollView(context).apply { addView(col) })
+            // Keep the whole page clear of the status bar, navigation buttons, camera cutout and keyboard.
+            setOnApplyWindowInsetsListener { v, insets ->
+                val i = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime())
+                v.setPadding(i.left, i.top, i.right, i.bottom)
+                WindowInsets.CONSUMED
+            }
+        })
     }
 
     protected fun LinearLayout.title(text: String) = add(TextView(context).apply {
         this.text = text
         textSize = 22f
+        setTextColor(TEXT)
         setTypeface(typeface, Typeface.BOLD)
         setPadding(0, 0, 0, (8 * dp).toInt())
     })
 
     protected fun LinearLayout.body(text: String) = add(TextView(context).apply {
         this.text = text
+        setTextColor(TEXT)
         setPadding(0, (6 * dp).toInt(), 0, (6 * dp).toInt())
     })
 
@@ -51,6 +64,7 @@ open class UiActivity : Activity() {
         this.text = text
         typeface = Typeface.MONOSPACE
         textSize = 12f
+        setTextColor(TEXT)
         setTextIsSelectable(true)
         setBackgroundColor(0x11000000)
         val p = (8 * dp).toInt()
@@ -76,6 +90,9 @@ open class UiActivity : Activity() {
         Toast.makeText(this, "$label copied", Toast.LENGTH_SHORT).show()
     }
 }
+
+/** Near-black: the theme's default grey is hard to read outdoors. */
+private const val TEXT = 0xDE000000.toInt()
 
 fun qrBitmap(payload: String, size: Int): Bitmap {
     val m = QRCodeWriter().encode(payload, BarcodeFormat.QR_CODE, size, size, mapOf(EncodeHintType.MARGIN to 1))

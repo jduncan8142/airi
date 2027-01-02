@@ -28,11 +28,12 @@ class LimitedAccessTest {
     private val client = HttpClient(CIO)
     private val audit = MemoryAuditSink()
     private var access: LimitedAccess? = LimitedAccess(small, setOf("device_info", "ui_tap"), active = true)
+    private var others = emptyList<LimitedAccess>()
     private lateinit var server: EmbeddedServer<*, *>
     private var port = 0
 
     private fun start() {
-        server = startAiriHttpServer(AiriHttpConfig(token = full, port = 0, limited = { access }), testContext(audit = audit))
+        server = startAiriHttpServer(AiriHttpConfig(token = full, port = 0, limited = { listOfNotNull(access) + others }), testContext(audit = audit))
         port = runBlocking { server.engine.resolvedConnectors().single().port }
     }
 
@@ -58,6 +59,17 @@ class LimitedAccessTest {
         start()
         assertEquals(setOf("device_info", "ui_tap"), tools(small))
         assertTrue("sms_send" in tools(full))
+    }
+
+    @Test
+    fun eachLimitedTokenHasItsOwnToolsAndName() = runBlocking {
+        val planner = "p".repeat(40)
+        others = listOf(LimitedAccess(planner, setOf("trips_list", "trips_set"), active = true, caller = "planner"))
+        start()
+        assertEquals(setOf("trips_list", "trips_set"), tools(planner))
+        assertEquals(setOf("device_info", "ui_tap"), tools(small))
+        rpc(planner, "tools/call", """{"name":"trips_list","arguments":{}}""")
+        assertEquals(listOf("planner"), audit.recent().map { it.caller })
     }
 
     @Test

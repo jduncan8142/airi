@@ -47,7 +47,7 @@ class AiriService : Service() {
                     host = if (s.lanEnabled) "0.0.0.0" else "127.0.0.1",
                     port = PORT,
                     extraAllowedHosts = lan,
-                    limited = app.triggers.config::limitedAccess,
+                    limited = { listOfNotNull(app.triggers.config.limitedAccess(), app.trips.config.planningAccess()) },
                 ),
                 app.tools,
             )
@@ -57,6 +57,7 @@ class AiriService : Service() {
             tunnel = TunnelClient(reg, KeystoreSigner, "http://127.0.0.1:$PORT", scope, ::onTunnelState).also { it.start() }
         }
         app.triggers.start()
+        app.trips.start()
         running = true
         return START_STICKY
     }
@@ -71,6 +72,7 @@ class AiriService : Service() {
 
     override fun onDestroy() {
         (application as AiriApp).triggers.stop()
+        (application as AiriApp).trips.stop()
         tunnel?.close()
         tunnel = null
         tunnelState = TunnelState.Stopped

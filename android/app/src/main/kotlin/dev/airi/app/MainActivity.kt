@@ -48,6 +48,7 @@ class MainActivity : UiActivity() {
             button(if (s.paused) "Resume agent" else "Pause agent") { s.paused = !s.paused; render() }
             button("Connect an agent") { startActivity(Intent(this@MainActivity, PairingActivity::class.java)) }
             button("Remote access") { startActivity(Intent(this@MainActivity, RelayActivity::class.java)) }
+            button("Automatic navigation") { startActivity(Intent(this@MainActivity, TripsActivity::class.java)) }
             button("Location triggers") { startActivity(Intent(this@MainActivity, TriggersActivity::class.java)) }
             button("Data access") { startActivity(Intent(this@MainActivity, DataAccessActivity::class.java)) }
             button("Tool permissions") { startActivity(Intent(this@MainActivity, PolicyActivity::class.java)) }

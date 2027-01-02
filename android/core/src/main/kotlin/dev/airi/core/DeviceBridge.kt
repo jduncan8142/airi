@@ -7,6 +7,7 @@ import dev.airi.core.data.NotificationController
 import dev.airi.core.data.PhoneController
 import dev.airi.core.data.SmsController
 import dev.airi.core.screen.ScreenSnapshot
+import dev.airi.core.trips.TripController
 
 /** Operating mode chosen during setup. See docs/ARCHITECTURE.md section 1. */
 enum class AiriMode { USER, AGENT }
@@ -33,6 +34,9 @@ interface DeviceBridge {
     val phone: PhoneController? get() = null
     val location: LocationController? get() = null
     val files: FileController? get() = null
+
+    /** Null unless the owner turned automatic navigation on. */
+    val trips: TripController? get() = null
 
     /** Whether the phone is on any call, including internet calls. Null when unknown. */
     val inCall: Boolean? get() = null

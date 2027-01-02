@@ -54,6 +54,7 @@ fun Server.registerDataTools(ctx: ToolContext) {
     registerContactPhoneTools(ctx)
     registerContactRecent(ctx)
     registerLocationTools(ctx)
+    registerTripTools(ctx)
     registerFileTools(ctx)
 }
 

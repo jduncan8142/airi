@@ -34,6 +34,8 @@ object ToolCatalog {
         ToolDef("call_log", ToolRisk.READ, "Phone"),
         ToolDef("call_dial", ToolRisk.CRITICAL, "Phone"),
         ToolDef("location_get", ToolRisk.READ, "Location"),
+        ToolDef("trips_list", ToolRisk.READ, "Trips"),
+        ToolDef("trips_set", ToolRisk.MODIFY, "Trips"),
         ToolDef("files_list", ToolRisk.READ, "Files"),
         ToolDef("files_read", ToolRisk.READ, "Files"),
         ToolDef("files_search", ToolRisk.READ, "Files"),

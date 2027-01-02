@@ -183,6 +183,24 @@ place crossed ─▶ airi (phone) ── HTTPS: name, arrived/left, time ──�
 - **Limited token.** Triggered runs use a second bearer token that exposes only the tools the owner picked (`device_info` by default). It can text or look up only the people the owner listed, and each text shows a notification. It works for an hour after a trigger starts a run, and otherwise gets `403`. The policy engine still applies, and the audit log marks these calls `trigger`.
 - **No duplicate runs.** The endpoint has no idempotency key, so airi retries only if it never connected, or on `429` and `503`. A lost answer isn't retried. Each place also has a cooldown.
 
+### Automatic navigation
+
+When the owner drives off to a place they haven't been, or from one, the phone opens directions. Setup: [NAVIGATION.md](NAVIGATION.md).
+
+```
+calendar ─▶ Claude scheduled run ── trips_set: title, address, time ──▶ airi (phone)
+                                                                          │ car connects, or driving speed
+                                                                          ▼
+                                                  known route: nothing │ new: open Maps │ unsure or low battery: ask
+```
+
+- **Claude plans, the phone decides.** Nothing waits for a cloud run at departure. `planDeparture` in `trips/Trips.kt` is a pure function with unit tests.
+- **Driving** is noticed when the chosen Bluetooth device connects while the phone is at a stop. The backup is a fix more than 250 m away at 6 m/s or more.
+- **Places** are learned as stops of 10 minutes or more, within 250 m of each other. They are encrypted on the phone, and no tool returns them.
+- **Destinations.** A planned trip is used from about 45 minutes plus 1.5 times the drive before it starts, until 30 minutes after. With none, leaving a new place offers directions home, which always waits for a tap.
+- **Planning token.** It opens only `trips_list` and `trips_set`, and only while navigation is on. The worst it can do is suggest a wrong destination. Calls are audited as `planner`.
+- **Google is opt-in here too.** Turning this on sends destination addresses to the maps app and to Android's address lookup, which Google provides on most phones. Without Google Maps, any app that handles `geo:` shows the address instead.
+
 ## 10. Roadmap
 
 1. **Spec and scaffold** (this doc, the repo skeleton, CI).

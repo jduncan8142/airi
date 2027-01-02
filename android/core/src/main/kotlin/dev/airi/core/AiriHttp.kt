@@ -25,8 +25,8 @@ data class AiriHttpConfig(
     val port: Int = 8765,
     /** Extra Host header values allowed past DNS-rebinding protection (e.g. LAN IP). */
     val extraAllowedHosts: List<String> = emptyList(),
-    /** Second, limited token for triggered runs. Read on every request, so changes apply at once. */
-    val limited: () -> LimitedAccess? = { null },
+    /** Limited tokens, for triggered runs and trip planning. Read on every request, so changes apply at once. */
+    val limited: () -> List<LimitedAccess> = { emptyList() },
 )
 
 /** A token that only opens [LimitedAccess.tools], and only while [LimitedAccess.active]. */
@@ -36,6 +36,8 @@ class LimitedAccess(
     val active: Boolean,
     /** Phone numbers it may text or look up with contact_recent. */
     val people: Set<String> = emptySet(),
+    /** Shown in the audit log. */
+    val caller: String = "trigger",
 )
 
 private val LimitedKey = AttributeKey<LimitedAccess>("AiriLimitedAccess")
@@ -51,7 +53,7 @@ fun Application.airiModule(config: AiriHttpConfig, ctx: ToolContext) {
                 if (!call.request.path().startsWith("/mcp")) return@onCall
                 val got = call.request.headers[HttpHeaders.Authorization]?.toByteArray() ?: ByteArray(0)
                 if (MessageDigest.isEqual(got, expected)) return@onCall
-                val limited = config.limited()?.takeIf {
+                val limited = config.limited().firstOrNull {
                     it.token.length >= 32 && MessageDigest.isEqual(got, "Bearer ${it.token}".toByteArray())
                 }
                 if (limited == null) {
@@ -78,7 +80,7 @@ fun Application.airiModule(config: AiriHttpConfig, ctx: ToolContext) {
         allowedOrigins = listOf("http://localhost", "http://127.0.0.1", "http://[::1]"),
     ) {
         val limited = call.attributes.getOrNull(LimitedKey)
-        createAiriMcpServer(if (limited == null) ctx else ctx.limitedTo(limited.tools, limited.people, "trigger"))
+        createAiriMcpServer(if (limited == null) ctx else ctx.limitedTo(limited.tools, limited.people, limited.caller))
     }
 }
 
