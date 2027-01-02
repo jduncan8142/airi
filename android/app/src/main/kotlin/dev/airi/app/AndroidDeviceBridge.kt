@@ -2,6 +2,8 @@ package dev.airi.app
 
 import android.Manifest
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -83,6 +85,19 @@ class AndroidDeviceBridge(
             caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "cellular"
             else -> "other"
         }
+        // BatteryManager.isCharging can read false on a wireless pad (slow or paused charging),
+        // so derive both fields from the sticky battery broadcast.
+        val batt = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val plugged = batt?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0
+        val status = batt?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
+        val powerSource = when {
+            plugged and BatteryManager.BATTERY_PLUGGED_WIRELESS != 0 -> "wireless"
+            plugged and BatteryManager.BATTERY_PLUGGED_AC != 0 -> "ac"
+            plugged and BatteryManager.BATTERY_PLUGGED_USB != 0 -> "usb"
+            else -> null
+        }
+        val charging = battery.isCharging || status == BatteryManager.BATTERY_STATUS_CHARGING ||
+            status == BatteryManager.BATTERY_STATUS_FULL
         val svc = AiriAccessibilityService.instance
         val appVersion = runCatching {
             context.packageManager.getPackageInfo(context.packageName, 0).let { "${it.versionName} (${it.longVersionCode})" }
@@ -93,7 +108,8 @@ class AndroidDeviceBridge(
             "model" to Build.MODEL,
             "android_sdk" to Build.VERSION.SDK_INT,
             "battery_pct" to battery.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY),
-            "charging" to battery.isCharging,
+            "charging" to charging,
+            "power_source" to powerSource,
             "screen_on" to power.isInteractive,
             "network" to network,
             "accessibility_enabled" to (svc != null),
