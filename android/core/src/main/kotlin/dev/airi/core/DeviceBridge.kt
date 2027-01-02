@@ -66,6 +66,12 @@ interface ScreenController {
      */
     suspend fun frameThumb(): IntArray? = null
 
+    /**
+     * Screenshot right after a stability check. Implementations may reuse the frame captured by
+     * the last [frameThumb] call, if it is recent, instead of capturing again.
+     */
+    suspend fun settledScreenshot(maxEdge: Int, quality: Int): Screenshot = screenshot(maxEdge, quality, null)
+
     /** Refs passed to these methods have already been checked against the latest epoch. */
     suspend fun tap(target: TapTarget, longPress: Boolean)
     suspend fun type(text: String, ref: Int?, clear: Boolean, submit: Boolean)

@@ -26,6 +26,14 @@ CREATE TABLE IF NOT EXISTS enroll_codes (
 _CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
 
+def _device_id() -> str:
+    # An id starting with "-" would be read as an option by `airi-server revoke <id>`.
+    while True:
+        did = secrets.token_urlsafe(16)
+        if not did.startswith("-"):
+            return did
+
+
 @dataclass(frozen=True)
 class Device:
     id: str
@@ -67,7 +75,7 @@ class Store:
     # -- devices ----------------------------------------------------------------
 
     def add_device(self, name: str, public_key: str) -> Device:
-        device = Device(secrets.token_urlsafe(16), name[:80], public_key, time.time(), None)
+        device = Device(_device_id(), name[:80], public_key, time.time(), None)
         with self._lock:
             self._db.execute(
                 "INSERT INTO devices VALUES (?, ?, ?, ?, ?)",

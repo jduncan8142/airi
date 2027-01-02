@@ -67,9 +67,11 @@ private fun Args.observeFlag() = bool("observe") ?: true
 
 private suspend fun ToolContext.afterAction(screen: ScreenController, args: Args, done: String): CallToolResult {
     if (args.bool("wait_stable") == true) {
-        val note = waitStable(screen, 5_000L)
+        val note = waitStable(screen, (args.long("stable_timeout_ms") ?: 5000L).coerceIn(500, 15_000))
         if (args.bool("screenshot") == true) {
-            return CallToolResult(content = listOf<ContentBlock>(TextContent("$done; $note")) + screenshotBlocks(screen, args, null))
+            return CallToolResult(
+                content = listOf<ContentBlock>(TextContent("$done; $note")) + screenshotBlocks(screen, args, null, settled = true),
+            )
         }
         return text("$done; $note\n${observe(screen).second}")
     }
@@ -105,6 +107,7 @@ private fun SchemaBuilder.observeArg() {
     boolean("observe", "Return a fresh screen observation after the action (default true)")
     boolean("wait_stable", "After the action, wait until the picture stops changing (animations, falling tiles)")
     boolean("screenshot", "Return a screenshot after the action instead of the element list")
+    integer("stable_timeout_ms", "Max wait for wait_stable (default 5000, 500-15000)")
 }
 
 fun Server.registerScreenTools(ctx: ToolContext) {
@@ -281,7 +284,9 @@ fun Server.registerScreenTools(ctx: ToolContext) {
             if (screen.frameThumb() == null) return@airiTool errorResult("UNSUPPORTED", "Frame capture is not available", "")
             val note = ctx.waitStable(screen, timeout)
             if (args.bool("screenshot") == true) {
-                return@airiTool CallToolResult(content = listOf<ContentBlock>(TextContent(note)) + ctx.screenshotBlocks(screen, args, null))
+                return@airiTool CallToolResult(
+                    content = listOf<ContentBlock>(TextContent(note)) + ctx.screenshotBlocks(screen, args, null, settled = true),
+                )
             }
             return@airiTool text("$note\n${ctx.observe(screen).second}")
         }
@@ -311,10 +316,15 @@ fun Server.registerScreenTools(ctx: ToolContext) {
 }
 
 /** Takes a screenshot, remembers its geometry, and returns the image plus a size note. */
-private suspend fun ToolContext.screenshotBlocks(screen: ScreenController, args: Args, annotate: ScreenSnapshot?): List<ContentBlock> {
+private suspend fun ToolContext.screenshotBlocks(
+    screen: ScreenController,
+    args: Args,
+    annotate: ScreenSnapshot?,
+    settled: Boolean = false,
+): List<ContentBlock> {
     val edge = (args.int("max_edge") ?: 1024).coerceIn(256, 2048)
     val quality = (args.int("quality") ?: 70).coerceIn(30, 95)
-    val shot = screen.screenshot(edge, quality, annotate)
+    val shot = if (settled && annotate == null) screen.settledScreenshot(edge, quality) else screen.screenshot(edge, quality, annotate)
     session.lastShot = ShotGeometry(shot.width, shot.height, shot.screenWidth, shot.screenHeight)
     return listOf(
         ImageContent(data = Base64.getEncoder().encodeToString(shot.jpeg), mimeType = "image/jpeg"),
