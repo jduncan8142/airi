@@ -149,6 +149,30 @@ class AiriHttpTest {
     }
 
     @Test
+    fun tapInScreenshotSpaceIsScaledToScreen() = runBlocking {
+        val bridge = FakeBridge()
+        start(testContext(bridge))
+        val (e0, t0) = call("ui_tap", buildJsonObject { put("x", 100); put("y", 200); put("space", "screenshot") })
+        assertTrue(e0, t0) // no screenshot taken yet
+        val (_, shot) = call("screen_screenshot")
+        assertContains(shot, "460x1024 of screen 1440x3200")
+        val (err, text) = call("ui_tap", buildJsonObject { put("x", 100); put("y", 200); put("space", "screenshot"); put("observe", false) })
+        assertFalse(err, text)
+        assertEquals("tap Point(x=313, y=625) long=false", bridge.screen!!.actions.last())
+    }
+
+    @Test
+    fun waitStableReturnsOnceFramesStopChanging() = runBlocking {
+        val bridge = FakeBridge()
+        bridge.screen!!.frames = listOf(IntArray(4) { 0 }, IntArray(4) { 200 }, IntArray(4) { 201 })
+        start(testContext(bridge))
+        val (err, text) = call("ui_wait", buildJsonObject { put("stable", true); put("screenshot", true) })
+        assertFalse(err, text)
+        assertContains(text, "stable after")
+        assertContains(text, "[screenshot] 460x1024")
+    }
+
+    @Test
     fun tapWithCurrentEpochSucceeds() = runBlocking {
         val bridge = FakeBridge()
         start(testContext(bridge))

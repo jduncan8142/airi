@@ -47,6 +47,9 @@ sealed interface TapTarget {
     data class Point(val x: Int, val y: Int) : TapTarget
 }
 
+/** A captured JPEG plus its size and the full screen size, for coordinate mapping. */
+class Screenshot(val jpeg: ByteArray, val width: Int, val height: Int, val screenWidth: Int, val screenHeight: Int)
+
 interface ScreenController {
     /**
      * Captures the current UI. Implementations assign fresh refs and a new, strictly
@@ -54,8 +57,14 @@ interface ScreenController {
      */
     suspend fun snapshot(maxNodes: Int = 400): ScreenSnapshot
 
-    /** JPEG bytes, longest edge scaled to [maxEdge]. Draws ref boxes when [annotate] is given. */
-    suspend fun screenshot(maxEdge: Int, quality: Int, annotate: ScreenSnapshot?): ByteArray
+    /** JPEG, longest edge scaled to [maxEdge]. Draws ref boxes when [annotate] is given. */
+    suspend fun screenshot(maxEdge: Int, quality: Int, annotate: ScreenSnapshot?): Screenshot
+
+    /**
+     * A tiny grayscale thumbnail of the current frame (row-major, values 0-255), used to detect
+     * when animations have stopped. Null when the implementation can't capture frames.
+     */
+    suspend fun frameThumb(): IntArray? = null
 
     /** Refs passed to these methods have already been checked against the latest epoch. */
     suspend fun tap(target: TapTarget, longPress: Boolean)

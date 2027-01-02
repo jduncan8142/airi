@@ -29,6 +29,15 @@ import java.security.MessageDigest
 class ScreenSession {
     @Volatile
     var latest: ScreenSnapshot? = null
+
+    /** Geometry of the last screenshot, for ui_* calls with space="screenshot". */
+    @Volatile
+    var lastShot: ShotGeometry? = null
+}
+
+data class ShotGeometry(val width: Int, val height: Int, val screenWidth: Int, val screenHeight: Int) {
+    fun toScreen(x: Int, y: Int): Pair<Int, Int> =
+        Math.round(x * screenWidth.toDouble() / width).toInt() to Math.round(y * screenHeight.toDouble() / height).toInt()
 }
 
 /** Everything a tool needs. One instance lives for the app's lifetime. */
