@@ -20,6 +20,9 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <!-- Automatic navigation: notice the car connecting (asked for only when the owner picks a car). -->
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <uses-permission
         android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
         tools:ignore="ScopedStorage" />
@@ -32,6 +35,11 @@
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <package android:name="com.google.android.apps.maps" />
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="geo" />
         </intent>
     </queries>
 
@@ -57,6 +65,7 @@
         <activity android:name=".DataAccessActivity" android:exported="false" />
         <activity android:name=".RelayActivity" android:exported="false" />
         <activity android:name=".TriggersActivity" android:exported="false" />
+        <activity android:name=".TripsActivity" android:exported="false" />
 
         <!-- Only used if the owner opts in to Google Play services. -->
         <receiver android:name=".triggers.GoogleGeofenceReceiver" android:exported="false" />

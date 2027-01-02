@@ -56,6 +56,8 @@ Approved 2027-01-02. Design: ARCHITECTURE.md section 9, setup: docs/TRIGGERS.md.
 - [x] Places with arrive/leave, cooldown and log; restored after reboot
 - [x] Detection without Google Play services; Google geofencing as an opt-in
 - [x] Start a Claude scheduled task from the phone
+- [x] Automatic navigation: trip list, learned places, car Bluetooth, battery question (docs/NAVIGATION.md)
+- [ ] On-device: opening Maps from the background and while locked, and how to keep its voice muted
 - [ ] Prove the full loop: task starts, run reaches airi with the limited token
 - [ ] On-device: real arrive/leave trips, battery drain, Samsung background limits
 

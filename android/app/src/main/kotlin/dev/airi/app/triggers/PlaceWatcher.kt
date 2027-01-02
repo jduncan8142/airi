@@ -6,30 +6,28 @@ import android.hardware.Sensor
 import android.hardware.SensorManager
 import android.hardware.TriggerEvent
 import android.hardware.TriggerEventListener
+import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
 import android.location.LocationRequest
 import android.os.Build
 import android.os.Looper
-import dev.airi.core.triggers.Crossing
 import dev.airi.core.triggers.Fix
-import dev.airi.core.triggers.Place
-import dev.airi.core.triggers.PlaceTracker
-import dev.airi.core.triggers.Side
 
 /**
- * Watches places with Android's own location service: no Google Play services needed.
+ * Follows the phone's position with Android's own location service: no Google Play services needed.
  *
  * Runs inside airi's foreground service, so Android doesn't limit it to a few updates an hour.
- * To save battery it asks for coarse power, checks less often when far from every place, and
+ * To save battery it asks for coarse power, checks only as often as [nextCheckMs] says, and
  * when the phone is still waits for the low-power motion sensor. Main thread only.
  */
-@SuppressLint("MissingPermission") // TriggerManager checks first
+@SuppressLint("MissingPermission") // callers check first
 class PlaceWatcher(
     context: Context,
-    private val tracker: PlaceTracker,
-    private val onSides: (Map<String, Side>) -> Unit,
-    private val onCrossing: (Place, Crossing) -> Unit,
+    private val still: () -> Boolean,
+    private val nextCheckMs: (canWakeOnMotion: Boolean) -> Long,
+    private val onMoved: () -> Unit,
+    private val onFix: (Fix, Location) -> Unit,
 ) {
     private val lm = context.getSystemService(LocationManager::class.java)
     private val sensors = context.getSystemService(SensorManager::class.java)
@@ -39,18 +37,14 @@ class PlaceWatcher(
 
     private val listener = LocationListener { loc ->
         if (!loc.hasAccuracy()) return@LocationListener
-        val fix = Fix(loc.latitude, loc.longitude, loc.accuracy.toDouble(), loc.time)
-        val before = tracker.sides
-        val crossings = tracker.onFix(fix, System.currentTimeMillis())
-        if (tracker.sides != before) onSides(tracker.sides)
-        crossings.forEach { (p, c) -> onCrossing(p, c) }
+        onFix(Fix(loc.latitude, loc.longitude, loc.accuracy.toDouble(), loc.time), loc)
         reschedule()
     }
 
     private val onMotion = object : TriggerEventListener() {
         override fun onTrigger(event: TriggerEvent?) {
             armed = false // one-shot sensor
-            tracker.onMotion()
+            onMoved()
             reschedule()
         }
     }
@@ -70,8 +64,8 @@ class PlaceWatcher(
     }
 
     private fun reschedule() {
-        if (tracker.still && !armed && motion != null) armed = sensors.requestTriggerSensor(onMotion, motion)
-        val next = tracker.nextCheckMs(canWakeOnMotion = armed)
+        if (still() && !armed && motion != null) armed = sensors.requestTriggerSensor(onMotion, motion)
+        val next = nextCheckMs(armed)
         // Small changes aren't worth a new request.
         if (interval != 0L && next in interval * 3 / 4..interval * 5 / 4) return
         val provider = provider() ?: return

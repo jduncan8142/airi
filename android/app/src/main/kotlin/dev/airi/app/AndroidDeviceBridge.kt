@@ -21,6 +21,7 @@ import dev.airi.app.data.AndroidLocationController
 import dev.airi.app.data.AndroidNotificationController
 import dev.airi.app.data.AndroidPhoneController
 import dev.airi.app.data.AndroidSmsController
+import dev.airi.core.trips.TripController
 import dev.airi.core.AiriMode
 import dev.airi.core.AppController
 import dev.airi.core.DeviceBridge
@@ -41,7 +42,10 @@ import java.util.concurrent.atomic.AtomicInteger
 class AndroidDeviceBridge(
     private val context: Context,
     private val settings: AiriSettings,
+    private val tripSource: () -> TripController? = { null },
 ) : DeviceBridge {
+
+    override val trips: TripController? get() = tripSource()
 
     private fun has(p: String) = context.checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
 

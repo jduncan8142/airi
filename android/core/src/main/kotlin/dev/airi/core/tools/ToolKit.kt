@@ -98,6 +98,18 @@ class SchemaBuilder {
     fun enum(name: String, desc: String, values: List<String>, req: Boolean = false) =
         prop(name, "string", desc, req) { putJsonArray("enum") { values.forEach { add(JsonPrimitive(it)) } } }
 
+    /** An array of objects. */
+    fun objects(name: String, desc: String, req: Boolean = false, item: SchemaBuilder.() -> Unit) {
+        val b = SchemaBuilder().apply(item)
+        prop(name, "array", desc, req) {
+            putJsonObject("items") {
+                put("type", "object")
+                putJsonObject("properties") { b.props.forEach { (n, p) -> putJsonObject(n) { p() } } }
+                putJsonArray("required") { b.required.forEach { add(JsonPrimitive(it)) } }
+            }
+        }
+    }
+
     fun build() = ToolSchema(
         properties = buildJsonObject { props.forEach { (n, b) -> putJsonObject(n) { b() } } },
         required = required.toList(),

@@ -48,6 +48,7 @@ fun createAiriMcpServer(ctx: ToolContext): Server {
             "phone" to (ctx.bridge.phone != null),
             "location" to (ctx.bridge.location != null),
             "files" to (ctx.bridge.files?.rootLabel),
+            "trips" to (ctx.bridge.trips != null),
             "in_call" to ctx.bridge.inCall,
             "owner_active" to ctx.policy.ownerActive(),
             "airi_version" to AIRI_VERSION,

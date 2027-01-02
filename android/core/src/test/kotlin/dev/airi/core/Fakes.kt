@@ -11,6 +11,8 @@ import dev.airi.core.screen.ScreenSnapshot
 import dev.airi.core.screen.UiNode
 import dev.airi.core.screen.UiWindow
 import dev.airi.core.tools.ToolContext
+import dev.airi.core.trips.Trip
+import dev.airi.core.trips.TripController
 
 class FakeScreen : ScreenController {
     var epoch = 0L
@@ -125,6 +127,12 @@ class FakeLocation : LocationController {
         )
 }
 
+class FakeTrips : TripController {
+    var saved = emptyList<Trip>()
+    override suspend fun list() = saved
+    override suspend fun set(trips: List<Trip>) { saved = trips }
+}
+
 class FakeBridge(
     override val mode: AiriMode = AiriMode.AGENT,
     override val screen: FakeScreen? = FakeScreen(),
@@ -139,6 +147,7 @@ class FakeBridge(
     ),
 ) : DeviceBridge {
     override var inCall: Boolean? = false
+    override val trips: FakeTrips? = FakeTrips()
     val notices = mutableListOf<String>()
     override fun notifyOwner(title: String, text: String) { notices += text }
     override suspend fun deviceInfo() = mapOf("battery_pct" to 87, "charging" to false)
