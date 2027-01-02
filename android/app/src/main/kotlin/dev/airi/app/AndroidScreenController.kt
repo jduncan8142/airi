@@ -19,6 +19,7 @@ import android.view.accessibility.AccessibilityWindowInfo
 import dev.airi.core.AiriToolException
 import dev.airi.core.GlobalKey
 import dev.airi.core.ScreenController
+import dev.airi.core.Screenshot
 import dev.airi.core.ScrollDirection
 import dev.airi.core.TapTarget
 import dev.airi.core.screen.Bounds
@@ -144,9 +145,11 @@ object AndroidScreenController : ScreenController {
         else -> "other"
     }
 
-    override suspend fun screenshot(maxEdge: Int, quality: Int, annotate: ScreenSnapshot?): ByteArray {
+    override suspend fun screenshot(maxEdge: Int, quality: Int, annotate: ScreenSnapshot?): Screenshot {
         val bmp = capture(retry = true)
         return withContext(Dispatchers.Default) {
+            val screenW = bmp.width
+            val screenH = bmp.height
             val scale = minOf(1f, maxEdge.toFloat() / max(bmp.width, bmp.height))
             val out = if (scale < 1f) {
                 Bitmap.createScaledBitmap(bmp, (bmp.width * scale).toInt(), (bmp.height * scale).toInt(), true)
@@ -155,10 +158,29 @@ object AndroidScreenController : ScreenController {
                 bmp
             }
             if (annotate != null) drawRefs(out, annotate, scale)
-            ByteArrayOutputStream().use { os ->
+            val w = out.width
+            val h = out.height
+            val jpeg = ByteArrayOutputStream().use { os ->
                 out.compress(Bitmap.CompressFormat.JPEG, quality, os)
                 out.recycle()
                 os.toByteArray()
+            }
+            Screenshot(jpeg, w, h, screenW, screenH)
+        }
+    }
+
+    override suspend fun frameThumb(): IntArray {
+        val bmp = capture(retry = true)
+        return withContext(Dispatchers.Default) {
+            // 24x48 grayscale is enough to see balls or tiles moving, and cheap to compare.
+            val small = Bitmap.createScaledBitmap(bmp, 24, 48, true)
+            bmp.recycle()
+            val px = IntArray(24 * 48)
+            small.getPixels(px, 0, 24, 0, 0, 24, 48)
+            small.recycle()
+            IntArray(px.size) { i ->
+                val c = px[i]
+                (((c shr 16) and 0xFF) * 299 + ((c shr 8) and 0xFF) * 587 + (c and 0xFF) * 114) / 1000
             }
         }
     }

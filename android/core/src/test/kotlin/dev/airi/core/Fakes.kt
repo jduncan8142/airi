@@ -45,7 +45,12 @@ class FakeScreen : ScreenController {
     }
 
     override suspend fun screenshot(maxEdge: Int, quality: Int, annotate: ScreenSnapshot?) =
-        byteArrayOf(1, 2, 3).also { actions += "screenshot annotate=${annotate != null}" }
+        Screenshot(byteArrayOf(1, 2, 3), 460, 1024, 1440, 3200).also { actions += "screenshot annotate=${annotate != null}" }
+
+    /** Frames returned by frameThumb, in order; the last one repeats. */
+    var frames: List<IntArray> = listOf(IntArray(4))
+    private var frameIdx = 0
+    override suspend fun frameThumb(): IntArray = frames[minOf(frameIdx++, frames.lastIndex)]
 
     override suspend fun tap(target: TapTarget, longPress: Boolean) { actions += "tap $target long=$longPress" }
     override suspend fun type(text: String, ref: Int?, clear: Boolean, submit: Boolean) {

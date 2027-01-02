@@ -66,10 +66,34 @@ internal suspend fun ToolContext.checkRef(screen: ScreenController, ref: Int, ep
 private fun Args.observeFlag() = bool("observe") ?: true
 
 private suspend fun ToolContext.afterAction(screen: ScreenController, args: Args, done: String): CallToolResult {
+    if (args.bool("wait_stable") == true) {
+        val note = waitStable(screen, 5_000L)
+        if (args.bool("screenshot") == true) {
+            return CallToolResult(content = listOf<ContentBlock>(TextContent("$done; $note")) + screenshotBlocks(screen, args, null))
+        }
+        return text("$done; $note\n${observe(screen).second}")
+    }
+    if (args.bool("screenshot") == true) {
+        delay(settleMs)
+        return CallToolResult(content = listOf<ContentBlock>(TextContent(done)) + screenshotBlocks(screen, args, null))
+    }
     if (!args.observeFlag()) return text(done)
     delay(settleMs)
     val (_, obs) = observe(screen)
     return text("$done\n$obs")
+}
+
+/** Polls frame thumbnails until two in a row match; returns a short note. */
+internal suspend fun ToolContext.waitStable(screen: ScreenController, timeoutMs: Long): String {
+    val start = now()
+    var prev = screen.frameThumb() ?: return "stable wait unsupported"
+    while (now() - start < timeoutMs) {
+        delay(STABLE_POLL_MS)
+        val cur = screen.frameThumb() ?: break
+        if (thumbDiff(prev, cur) <= STABLE_DIFF) return "stable after ${now() - start}ms"
+        prev = cur
+    }
+    return "still changing after ${timeoutMs}ms"
 }
 
 private fun SchemaBuilder.refArgs() {
@@ -77,8 +101,11 @@ private fun SchemaBuilder.refArgs() {
     integer("epoch", "Epoch of the screen_read that produced the ref. Required with ref.")
 }
 
-private fun SchemaBuilder.observeArg() =
+private fun SchemaBuilder.observeArg() {
     boolean("observe", "Return a fresh screen observation after the action (default true)")
+    boolean("wait_stable", "After the action, wait until the picture stops changing (animations, falling tiles)")
+    boolean("screenshot", "Return a screenshot after the action instead of the element list")
+}
 
 fun Server.registerScreenTools(ctx: ToolContext) {
     val screen = ctx.bridge.screen ?: return
@@ -98,7 +125,7 @@ fun Server.registerScreenTools(ctx: ToolContext) {
         val (snap, obs) = ctx.observe(screen, args.string("filter"))
         val content = mutableListOf<ContentBlock>(TextContent(obs))
         if (args.bool("include_screenshot") == true) {
-            content += ctx.screenshotBlock(screen, args, if (args.bool("annotate") != false) snap else null)
+            content += ctx.screenshotBlocks(screen, args, if (args.bool("annotate") != false) snap else null)
         }
         CallToolResult(content = content)
     }
@@ -120,18 +147,20 @@ fun Server.registerScreenTools(ctx: ToolContext) {
         } else {
             null
         }
-        content += ctx.screenshotBlock(screen, args, snap)
+        content += ctx.screenshotBlocks(screen, args, snap)
         CallToolResult(content = content)
     }
 
     airiTool(
         ctx, "ui_tap", "Tap",
-        "Taps an element (ref + epoch) or a screen coordinate (x, y). Set long_press for a long press.",
+        "Taps an element (ref + epoch) or a coordinate (x, y). For games and other custom-drawn screens, " +
+            "take screen_screenshot and pass its pixel coordinates with space=\"screenshot\". Set long_press for a long press.",
         ToolRisk.UI_ACTION,
         schema {
             refArgs()
-            integer("x", "X coordinate in screen px (alternative to ref)")
-            integer("y", "Y coordinate in screen px (alternative to ref)")
+            integer("x", "X coordinate (alternative to ref); see space")
+            integer("y", "Y coordinate (alternative to ref); see space")
+            spaceArg()
             boolean("long_press", "Long press instead of tap (default false)")
             observeArg()
         },
@@ -142,10 +171,12 @@ fun Server.registerScreenTools(ctx: ToolContext) {
             ctx.checkRef(screen, ref, args.long("epoch"))
             TapTarget.Ref(ref)
         } else {
-            TapTarget.Point(
+            val (x, y) = ctx.toScreenPoint(
+                args,
                 args.int("x") ?: Args.badArgs("Provide ref+epoch or x+y"),
                 args.int("y") ?: Args.badArgs("Provide ref+epoch or x+y"),
             )
+            TapTarget.Point(x, y)
         }
         screen.tap(target, args.bool("long_press") ?: false)
         ctx.afterAction(screen, args, "tapped")
@@ -173,7 +204,7 @@ fun Server.registerScreenTools(ctx: ToolContext) {
 
     airiTool(
         ctx, "ui_swipe", "Swipe",
-        "Swipes from (x1,y1) to (x2,y2) in screen px over duration_ms.",
+        "Swipes from (x1,y1) to (x2,y2) over duration_ms. Coordinates are screen px, or screenshot pixels with space=\"screenshot\".",
         ToolRisk.UI_ACTION,
         schema {
             integer("x1", "Start X", req = true)
@@ -181,11 +212,14 @@ fun Server.registerScreenTools(ctx: ToolContext) {
             integer("x2", "End X", req = true)
             integer("y2", "End Y", req = true)
             integer("duration_ms", "Gesture duration (default 300, 50-5000)")
+            spaceArg()
             observeArg()
         },
     ) { args ->
         val d = (args.long("duration_ms") ?: 300L).coerceIn(50, 5000)
-        screen.swipe(args.requireInt("x1"), args.requireInt("y1"), args.requireInt("x2"), args.requireInt("y2"), d)
+        val (x1, y1) = ctx.toScreenPoint(args, args.requireInt("x1"), args.requireInt("y1"))
+        val (x2, y2) = ctx.toScreenPoint(args, args.requireInt("x2"), args.requireInt("y2"))
+        screen.swipe(x1, y1, x2, y2, d)
         ctx.afterAction(screen, args, "swiped")
     }
 
@@ -229,16 +263,28 @@ fun Server.registerScreenTools(ctx: ToolContext) {
     airiTool(
         ctx, "ui_wait", "Wait for screen",
         "Waits until a condition holds, then returns the observation. Conditions: text appears, " +
-            "gone_text disappears, or package is in the foreground. With no condition, waits for the UI to settle.",
+            "gone_text disappears, package is in the foreground, or stable=true (the picture stops changing, " +
+            "for animations in games and custom-drawn screens; add screenshot=true to get the settled image). " +
+            "With no condition, waits for the UI to settle.",
         ToolRisk.READ,
         schema {
             string("text", "Wait until an element containing this text is visible")
             string("gone_text", "Wait until no element contains this text")
             string("package", "Wait until this package is in the foreground")
+            boolean("stable", "Wait until two consecutive frames look the same (animations finished)")
+            boolean("screenshot", "With stable=true, return the settled screenshot instead of the element list")
             integer("timeout_ms", "Max wait (default 5000, max 30000)")
         },
     ) { args ->
         val timeout = (args.long("timeout_ms") ?: 5000L).coerceIn(0, 30_000)
+        if (args.bool("stable") == true) {
+            if (screen.frameThumb() == null) return@airiTool errorResult("UNSUPPORTED", "Frame capture is not available", "")
+            val note = ctx.waitStable(screen, timeout)
+            if (args.bool("screenshot") == true) {
+                return@airiTool CallToolResult(content = listOf<ContentBlock>(TextContent(note)) + ctx.screenshotBlocks(screen, args, null))
+            }
+            return@airiTool text("$note\n${ctx.observe(screen).second}")
+        }
         val want = args.string("text")?.lowercase()
         val gone = args.string("gone_text")?.lowercase()
         val pkg = args.string("package")
@@ -264,9 +310,42 @@ fun Server.registerScreenTools(ctx: ToolContext) {
     }
 }
 
-private suspend fun ToolContext.screenshotBlock(screen: ScreenController, args: Args, annotate: ScreenSnapshot?): ImageContent {
+/** Takes a screenshot, remembers its geometry, and returns the image plus a size note. */
+private suspend fun ToolContext.screenshotBlocks(screen: ScreenController, args: Args, annotate: ScreenSnapshot?): List<ContentBlock> {
     val edge = (args.int("max_edge") ?: 1024).coerceIn(256, 2048)
     val quality = (args.int("quality") ?: 70).coerceIn(30, 95)
-    val jpeg = screen.screenshot(edge, quality, annotate)
-    return ImageContent(data = Base64.getEncoder().encodeToString(jpeg), mimeType = "image/jpeg")
+    val shot = screen.screenshot(edge, quality, annotate)
+    session.lastShot = ShotGeometry(shot.width, shot.height, shot.screenWidth, shot.screenHeight)
+    return listOf(
+        ImageContent(data = Base64.getEncoder().encodeToString(shot.jpeg), mimeType = "image/jpeg"),
+        TextContent(
+            "[screenshot] ${shot.width}x${shot.height} of screen ${shot.screenWidth}x${shot.screenHeight}. " +
+                "Pass space=\"screenshot\" to ui_tap/ui_swipe to use this image's pixel coordinates.",
+        ),
+    )
 }
+
+private fun SchemaBuilder.spaceArg() = enum(
+    "space",
+    "Coordinate space for x/y: screen px (default) or pixels of the last screen_screenshot image",
+    listOf("screen", "screenshot"),
+)
+
+/** Maps (x, y) to screen px according to the 'space' argument. */
+internal fun ToolContext.toScreenPoint(args: Args, x: Int, y: Int): Pair<Int, Int> =
+    when (args.string("space") ?: "screen") {
+        "screen" -> x to y
+        "screenshot" -> (session.lastShot ?: Args.badArgs("space=screenshot needs a screen_screenshot first")).toScreen(x, y)
+        else -> Args.badArgs("space must be screen or screenshot")
+    }
+
+/** Mean absolute difference between two thumbnails (0-255); MAX_VALUE if shapes differ. */
+internal fun thumbDiff(a: IntArray, b: IntArray): Double {
+    if (a.size != b.size || a.isEmpty()) return Double.MAX_VALUE
+    var sum = 0L
+    for (i in a.indices) sum += kotlin.math.abs(a[i] - b[i])
+    return sum.toDouble() / a.size
+}
+
+internal const val STABLE_DIFF = 1.5
+internal const val STABLE_POLL_MS = 350L
