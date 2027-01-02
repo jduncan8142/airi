@@ -12,6 +12,7 @@ import io.ktor.server.request.path
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
 import io.ktor.server.routing.routing
+import io.ktor.util.AttributeKey
 import io.modelcontextprotocol.kotlin.sdk.server.mcpStatelessStreamableHttp
 import dev.airi.core.tools.ToolContext
 import java.security.MessageDigest
@@ -24,7 +25,20 @@ data class AiriHttpConfig(
     val port: Int = 8765,
     /** Extra Host header values allowed past DNS-rebinding protection (e.g. LAN IP). */
     val extraAllowedHosts: List<String> = emptyList(),
+    /** Second, limited token for triggered runs. Read on every request, so changes apply at once. */
+    val limited: () -> LimitedAccess? = { null },
 )
+
+/** A token that only opens [LimitedAccess.tools], and only while [LimitedAccess.active]. */
+class LimitedAccess(
+    val token: String,
+    val tools: Set<String>,
+    val active: Boolean,
+    /** Phone numbers it may text or look up with contact_recent. */
+    val people: Set<String> = emptySet(),
+)
+
+private val LimitedKey = AttributeKey<LimitedAccess>("AiriLimitedAccess")
 
 /** Ktor module: `/healthz` (open) and `/mcp` (bearer-protected, stateless Streamable HTTP). */
 fun Application.airiModule(config: AiriHttpConfig, ctx: ToolContext) {
@@ -36,9 +50,18 @@ fun Application.airiModule(config: AiriHttpConfig, ctx: ToolContext) {
             onCall { call ->
                 if (!call.request.path().startsWith("/mcp")) return@onCall
                 val got = call.request.headers[HttpHeaders.Authorization]?.toByteArray() ?: ByteArray(0)
-                if (!MessageDigest.isEqual(got, expected)) {
+                if (MessageDigest.isEqual(got, expected)) return@onCall
+                val limited = config.limited()?.takeIf {
+                    it.token.length >= 32 && MessageDigest.isEqual(got, "Bearer ${it.token}".toByteArray())
+                }
+                if (limited == null) {
                     call.response.headers.append(HttpHeaders.WWWAuthenticate, "Bearer realm=\"airi\"")
                     call.respondText("unauthorized", status = HttpStatusCode.Unauthorized)
+                } else if (!limited.active) {
+                    // 403, not 401: the token is genuine, so it must not count as a brute-force attempt.
+                    call.respondText("this token only works shortly after a trigger fires", status = HttpStatusCode.Forbidden)
+                } else {
+                    call.attributes.put(LimitedKey, limited)
                 }
             }
         },
@@ -54,7 +77,8 @@ fun Application.airiModule(config: AiriHttpConfig, ctx: ToolContext) {
         // Browsers send Origin; MCP clients usually don't. Only allow local origins.
         allowedOrigins = listOf("http://localhost", "http://127.0.0.1", "http://[::1]"),
     ) {
-        createAiriMcpServer(ctx)
+        val limited = call.attributes.getOrNull(LimitedKey)
+        createAiriMcpServer(if (limited == null) ctx else ctx.limitedTo(limited.tools, limited.people, "trigger"))
     }
 }
 

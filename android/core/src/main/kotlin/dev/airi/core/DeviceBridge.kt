@@ -33,6 +33,12 @@ interface DeviceBridge {
     val phone: PhoneController? get() = null
     val location: LocationController? get() = null
     val files: FileController? get() = null
+
+    /** Whether the phone is on any call, including internet calls. Null when unknown. */
+    val inCall: Boolean? get() = null
+
+    /** Shows the owner a notification about something a triggered run did. */
+    fun notifyOwner(title: String, text: String) = Unit
 }
 
 /** Thrown by controllers; surfaced to the agent as `isError` results with [code]. */

@@ -64,4 +64,6 @@ dependencies {
     implementation(libs.androidx.core)
     implementation(libs.coroutines.android)
     implementation(libs.zxing.core)
+    // Optional at runtime: used only if the owner opts in (see GooglePlaces.kt).
+    implementation(libs.play.services.location)
 }

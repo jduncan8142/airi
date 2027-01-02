@@ -37,7 +37,10 @@ class PolicyTest {
     fun defaults() = runTest {
         val user = engine(PolicyConfig(AiriMode.USER))
         assertEquals(Decision.ALLOW, user.decisionFor("screen_read", ToolRisk.READ))
-        assertEquals(Decision.CONFIRM, user.decisionFor("sms_send", ToolRisk.SENSITIVE))
+        assertEquals(Decision.ALLOW, user.decisionFor("sms_send", ToolRisk.SENSITIVE)) // SMS access is the consent
+        assertEquals(Decision.CONFIRM, user.decisionFor("files_write", ToolRisk.SENSITIVE))
+        val strict = engine(PolicyConfig(AiriMode.USER, overrides = mapOf("sms_send" to Decision.CONFIRM)))
+        assertEquals(Decision.CONFIRM, strict.decisionFor("sms_send", ToolRisk.SENSITIVE))
         val agent = engine(PolicyConfig(AiriMode.AGENT))
         assertEquals(Decision.ALLOW, agent.decisionFor("sms_send", ToolRisk.SENSITIVE))
         assertEquals(Decision.CONFIRM, agent.decisionFor("call_dial", ToolRisk.CRITICAL))
@@ -52,8 +55,8 @@ class PolicyTest {
     @Test
     fun confirmDeclined() = runTest {
         confirmAnswer = false
-        expectCode("NOT_CONFIRMED") { engine(PolicyConfig(AiriMode.USER)).gate("sms_send", ToolRisk.SENSITIVE, "x") }
-        assertEquals(listOf("sms_send"), confirmed)
+        expectCode("NOT_CONFIRMED") { engine(PolicyConfig(AiriMode.USER)).gate("files_write", ToolRisk.SENSITIVE, "x") }
+        assertEquals(listOf("files_write"), confirmed)
     }
 
     @Test

@@ -74,12 +74,13 @@ class FakeApps : AppController {
 }
 
 class FakeNotifications : NotificationController {
+    var extra = emptyList<NotificationItem>()
     val log = mutableListOf<String>()
     override suspend fun list(includeRecent: Boolean, includeOngoing: Boolean) = listOfNotNull(
         NotificationItem("k1", "com.chat", "Chat", "Alice", "Lunch at noon?", null, 1_000, false, true, "msg", true, listOf("Reply", "Mark read")),
         NotificationItem("k0", "com.mail", "Mail", "Bob", "Invoice", null, 500, false, true, "email", false, emptyList(), active = false)
             .takeIf { includeRecent },
-    )
+    ) + extra
     override suspend fun open(key: String) { log += "open $key" }
     override suspend fun dismiss(key: String) { log += "dismiss $key" }
     override suspend fun reply(key: String, text: String) { log += "reply $key $text" }
@@ -87,12 +88,13 @@ class FakeNotifications : NotificationController {
 }
 
 class FakeSms : SmsController {
-    val sent = mutableListOf<Pair<String, String>>()
-    override suspend fun threads(limit: Int) = listOf(SmsThread(7, "+15551234", "Alice", "see you", 1_000, 1, 3))
-    override suspend fun read(threadId: Long?, address: String?, limit: Int) = listOf(
+    var messages = listOf(
         SmsMessage(1, 7, "+15551234", "hi", 900, "inbox", true),
         SmsMessage(2, 7, "+15551234", "hello", 1_000, "sent", true),
     )
+    val sent = mutableListOf<Pair<String, String>>()
+    override suspend fun threads(limit: Int) = listOf(SmsThread(7, "+15551234", "Alice", "see you", 1_000, 1, 3))
+    override suspend fun read(threadId: Long?, address: String?, limit: Int) = messages
     override suspend fun send(address: String, text: String): Int { sent += address to text; return 1 }
 }
 
@@ -109,7 +111,8 @@ class FakeContacts : ContactsController {
 
 class FakePhone : PhoneController {
     val dialed = mutableListOf<String>()
-    override suspend fun callLog(limit: Int) = listOf(CallLogEntry("+15551234", "Alice", "missed", 1_000, 0))
+    var calls: List<CallLogEntry>? = listOf(CallLogEntry("+15551234", "Alice", "missed", 1_000, 0))
+    override suspend fun callLog(limit: Int) = calls ?: throw AiriToolException("NO_PERMISSION", "off")
     override suspend fun dial(number: String) { dialed += number }
 }
 
@@ -135,6 +138,9 @@ class FakeBridge(
         kotlin.io.path.createTempDirectory("airi").toFile(), "/sdcard",
     ),
 ) : DeviceBridge {
+    override var inCall: Boolean? = false
+    val notices = mutableListOf<String>()
+    override fun notifyOwner(title: String, text: String) { notices += text }
     override suspend fun deviceInfo() = mapOf("battery_pct" to 87, "charging" to false)
 }
 

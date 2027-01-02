@@ -16,7 +16,7 @@ class FileAuditSink(dir: File) : AuditSink {
         memory.record(entry)
         runCatching {
             if (file.length() > MAX_BYTES) file.renameTo(old.also { it.delete() })
-            file.appendText("${entry.timeMs}\t${entry.tool}\t${entry.argsHash}\t${entry.outcome}\t${entry.durationMs}\n")
+            file.appendText("${entry.timeMs}\t${entry.tool}\t${entry.argsHash}\t${entry.outcome}\t${entry.durationMs}\t${entry.caller}\n")
         }
     }
 

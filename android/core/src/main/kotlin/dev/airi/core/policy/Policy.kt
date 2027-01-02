@@ -58,15 +58,16 @@ class PolicyEngine(
     private val paused: () -> Boolean = { false },
     private val now: () -> Long = System::currentTimeMillis,
 ) {
-    fun defaultDecision(mode: AiriMode, risk: ToolRisk): Decision = when (risk) {
+    /** Granting SMS access is the owner's consent to send; agents ask in their own session instead. */
+    fun defaultDecision(mode: AiriMode, risk: ToolRisk, tool: String): Decision = when (risk) {
         ToolRisk.READ, ToolRisk.UI_ACTION, ToolRisk.MODIFY -> Decision.ALLOW
-        ToolRisk.SENSITIVE -> if (mode == AiriMode.USER) Decision.CONFIRM else Decision.ALLOW
+        ToolRisk.SENSITIVE -> if (mode == AiriMode.USER && tool != "sms_send") Decision.CONFIRM else Decision.ALLOW
         ToolRisk.CRITICAL -> Decision.CONFIRM
     }
 
     fun decisionFor(tool: String, risk: ToolRisk): Decision {
         val cfg = config()
-        val base = cfg.overrides[tool] ?: defaultDecision(cfg.mode, risk)
+        val base = cfg.overrides[tool] ?: defaultDecision(cfg.mode, risk, tool)
         // CRITICAL tools can be denied but never silently allowed.
         return if (risk == ToolRisk.CRITICAL && base == Decision.ALLOW) Decision.CONFIRM else base
     }

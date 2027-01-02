@@ -111,7 +111,7 @@ Names are `snake_case` and grouped by prefix. Every tool has annotations (`readO
 `files_list`, `files_read` (returns text, an image, or base64, with a size cap), `files_write` (create, overwrite or append), `files_search`. v1 needs all-files access (`MANAGE_EXTERNAL_STORAGE`, opt-in). Paths are relative to `/sdcard`. Traversal outside the root, and into `Android/data` or `Android/obb`, is refused. Folders granted through SAF are deferred.
 
 ### Phone (stretch goal)
-`call_log`, `contacts_search`, and `call_dial` (risk `CRITICAL`, so it always asks the owner, in both modes).
+`call_log`, `contacts_search`, `contact_recent` (one person's recent texts and calls, and whether a call is in progress; lists what it couldn't check), and `call_dial` (risk `CRITICAL`, so it always asks the owner, in both modes).
 
 ### Device
 `device_info`: battery, network, screen state, foreground app, mode and permission status. Agents call this first to learn which capabilities are available.
@@ -139,7 +139,7 @@ Stock Android does not allow agent UI actions on a hidden display, so actions in
    - Agent to relay: OAuth 2.1 with PKCE, as the MCP authorization spec requires. The relay is the authorization server and the resource server's metadata points to it. Client ID Metadata Documents are preferred, with Dynamic Client Registration as a fallback. Simple clients can instead use static bearer tokens issued by the app.
    - Relay to device: every forwarded request carries a short-lived token bound to the device. The app verifies it against grants the user has approved on the phone. A compromised relay therefore cannot create new grants by itself.
 3. **Grants are approved on the phone.** A new agent appears as a pending grant, and the owner approves it in the app and chooses its scopes (`screen:read`, `ui:act`, `sms:read`, `sms:send`, and so on). Grants can be revoked at any time.
-4. **Policy engine.** Each tool, per grant, is set to `allow`, `confirm` or `deny`. Risk classes: READ, UI_ACTION, MODIFY (local, low impact, such as dismissing a notification), SENSITIVE, and CRITICAL. Defaults in user mode: reads are allowed; `sms_send`, `call_dial`, `intent_send` and `files_write` require confirmation; UI actions follow the presence rule. Defaults in agent mode: everything allowed except `call_dial`, which requires confirmation. Rate limits apply per tool.
+4. **Policy engine.** Each tool, per grant, is set to `allow`, `confirm` or `deny`. Risk classes: READ, UI_ACTION, MODIFY (local, low impact, such as dismissing a notification), SENSITIVE, and CRITICAL. Defaults in user mode: reads are allowed; `call_dial`, `intent_send` and `files_write` require confirmation; `sms_send` doesn't, because granting SMS access is the consent, and its description tells agents to get approval in their own session; UI actions follow the presence rule. Defaults in agent mode: everything allowed except `call_dial`, which requires confirmation. Rate limits apply per tool.
 5. **Sensitive-surface guard.** Optionally deny UI actions when the foreground package is on a blocklist (banking, password managers, Settings → Security, airi itself). Text from password fields is never returned.
 6. **Transport.** WSS to the relay with TLS 1.3. The LAN mode listener is off by default; when on, it needs a bearer token and uses self-signed TLS with the certificate pinned at pairing.
 7. **Audit log.** Each call's tool, grant, arguments hash, result status and time are stored on the device and shown in the app.
@@ -167,14 +167,30 @@ docs/           Architecture and design notes
 TODO.md         Progress tracker
 ```
 
-## 9. Roadmap
+## 9. Location triggers
+
+The phone starts a Claude run when it arrives at or leaves a place. Setup steps: [TRIGGERS.md](TRIGGERS.md).
+
+```
+place crossed ─▶ airi (phone) ── HTTPS: name, arrived/left, time ──▶ Claude scheduled task
+                     ▲                                                     │
+                     └──────── airi-server relay ◀── MCP, limited token ───┘
+```
+
+- **The phone calls Claude directly.** The relay isn't involved in the wake-up and never learns about places. The URL is pinned to `api.anthropic.com`, and the task's token can only start that one task. Coordinates are stored encrypted and never sent.
+- **Detection doesn't need Google Play services.** `PlaceWatcher` uses Android's `LocationManager` from the existing foreground service. It checks every 2 to 15 minutes depending on the distance to the nearest edge, and waits for the significant-motion sensor while the phone is still. A crossing needs two agreeing fixes. On phones with Google's services, Android's own location providers may be backed by them; airi doesn't control that.
+- **Google geofencing is opt-in** and off by default. The library is in the APK, but `GooglePlaces.kt` is the only file that uses it. Before opt-in it only checks whether Play services is installed. If it's missing or fails, airi goes back to Android's own location.
+- **Limited token.** Triggered runs use a second bearer token that exposes only the tools the owner picked (`device_info` by default). It can text or look up only the people the owner listed, and each text shows a notification. It works for an hour after a trigger starts a run, and otherwise gets `403`. The policy engine still applies, and the audit log marks these calls `trigger`.
+- **No duplicate runs.** The endpoint has no idempotency key, so airi retries only if it never connected, or on `429` and `503`. A lost answer isn't retried. Each place also has a cooldown.
+
+## 10. Roadmap
 
 1. **Spec and scaffold** (this doc, the repo skeleton, CI).
 2. **Android core, LAN only:** foreground service, MCP server, accessibility tools, setup wizard, bearer auth, presence policy.
 3. **Data tools:** notifications, SMS, location, files, then the phone tools (stretch); per-tool policy UI.
 4. **Relay:** `airi-server`, tunnel client, OAuth, grant approval on the phone.
 
-## 10. Open questions
+## 11. Open questions
 
 - Should the relay also offer end-to-end encryption between agent and device? Standard MCP clients only speak HTTPS, so this would need a client-side shim. Deferred.
 - Wireless ADB layer for agent mode: in scope for v2?

@@ -7,6 +7,7 @@ coroutines = "1.10.2"
 junit = "5.11.4"
 androidx-core = "1.15.0"
 zxing = "3.5.3"
+play-location = "21.4.0"
 
 [libraries]
 ktor-bom = { module = "io.ktor:ktor-bom", version.ref = "ktor" }
@@ -19,6 +20,7 @@ mcp-server = { module = "io.modelcontextprotocol:kotlin-sdk-server", version.ref
 coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
 coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
 androidx-core = { module = "androidx.core:core-ktx", version.ref = "androidx-core" }
+play-services-location = { module = "com.google.android.gms:play-services-location", version.ref = "play-location" }
 zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter", version.ref = "junit" }
 junit-launcher = { module = "org.junit.platform:junit-platform-launcher" }

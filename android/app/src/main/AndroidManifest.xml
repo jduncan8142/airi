@@ -8,6 +8,7 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <!-- Data tools (step 3). Each is requested at runtime from the Data access screen. -->
@@ -55,6 +56,10 @@
         <activity android:name=".PolicyActivity" android:exported="false" />
         <activity android:name=".DataAccessActivity" android:exported="false" />
         <activity android:name=".RelayActivity" android:exported="false" />
+        <activity android:name=".TriggersActivity" android:exported="false" />
+
+        <!-- Only used if the owner opts in to Google Play services. -->
+        <receiver android:name=".triggers.GoogleGeofenceReceiver" android:exported="false" />
 
         <service
             android:name=".data.AiriNotificationListener"

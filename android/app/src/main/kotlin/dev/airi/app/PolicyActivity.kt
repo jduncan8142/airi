@@ -25,7 +25,7 @@ class PolicyActivity : UiActivity() {
                 body(group)
                 for (def in defs) {
                     val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
-                    val default = engine.defaultDecision(s.mode, def.risk).name.lowercase()
+                    val default = engine.defaultDecision(s.mode, def.risk, def.name).name.lowercase()
                     row.addView(
                         TextView(context).apply { text = "${def.name}\n(${def.risk.name.lowercase()}, default $default)" },
                         LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),

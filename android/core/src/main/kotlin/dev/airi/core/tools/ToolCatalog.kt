@@ -30,6 +30,7 @@ object ToolCatalog {
         ToolDef("sms_read", ToolRisk.READ, "SMS"),
         ToolDef("sms_send", ToolRisk.SENSITIVE, "SMS"),
         ToolDef("contacts_search", ToolRisk.READ, "Phone"),
+        ToolDef("contact_recent", ToolRisk.READ, "Phone"),
         ToolDef("call_log", ToolRisk.READ, "Phone"),
         ToolDef("call_dial", ToolRisk.CRITICAL, "Phone"),
         ToolDef("location_get", ToolRisk.READ, "Location"),
