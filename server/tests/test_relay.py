@@ -222,6 +222,16 @@ def test_cli_enroll_devices_revoke(tmp_path, monkeypatch, capsys):
     assert "revoked" in capsys.readouterr().out
 
 
+def test_device_id_never_starts_with_dash(tmp_path, monkeypatch):
+    import airi_server.store as store_mod
+
+    ids = iter(["-leading", "ok-id"])
+    monkeypatch.setattr(store_mod.secrets, "token_urlsafe", lambda n: next(ids))
+    s = store_mod.Store(str(tmp_path / "d.db"))
+    assert s.add_device("p", "k").id == "ok-id"
+    s.close()
+
+
 def test_code_expiry_is_time_based(tmp_path):
     from airi_server.store import Store
 
