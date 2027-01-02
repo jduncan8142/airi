@@ -67,7 +67,7 @@ private fun Args.observeFlag() = bool("observe") ?: true
 
 private suspend fun ToolContext.afterAction(screen: ScreenController, args: Args, done: String): CallToolResult {
     if (args.bool("wait_stable") == true) {
-        val note = waitStable(screen, (args.long("stable_timeout_ms") ?: 5000L).coerceIn(500, 15_000))
+        val note = waitStable(screen, (args.long("stable_timeout_ms") ?: 5000L).coerceIn(500, 15_000), args.stableFrames())
         if (args.bool("screenshot") == true) {
             return CallToolResult(
                 content = listOf<ContentBlock>(TextContent("$done; $note")) + screenshotBlocks(screen, args, null, settled = true),
@@ -86,17 +86,30 @@ private suspend fun ToolContext.afterAction(screen: ScreenController, args: Args
 }
 
 /** Polls frame thumbnails until two in a row match; returns a short note. */
-internal suspend fun ToolContext.waitStable(screen: ScreenController, timeoutMs: Long): String {
+/**
+ * Poll low-res frames until [matches] consecutive pairs are unchanged. One matching pair was not
+ * enough on the phone: an animation that hasn't started yet, or pauses between steps, looked
+ * settled (11 of 35 Ball Sort moves came back mid-animation on alpha.5).
+ */
+internal suspend fun ToolContext.waitStable(
+    screen: ScreenController,
+    timeoutMs: Long,
+    matches: Int = STABLE_MATCHES,
+): String {
     val start = now()
-    var prev = screen.frameThumb() ?: return "stable wait unsupported"
+    var prev = screen.frameThumb() ?: return STABLE_UNSUPPORTED
+    var run = 0
     while (now() - start < timeoutMs) {
         delay(STABLE_POLL_MS)
         val cur = screen.frameThumb() ?: break
-        if (thumbDiff(prev, cur) <= STABLE_DIFF) return "stable after ${now() - start}ms"
+        run = if (thumbDiff(prev, cur) <= STABLE_DIFF) run + 1 else 0
+        if (run >= matches) return "stable after ${now() - start}ms"
         prev = cur
     }
     return "still changing after ${timeoutMs}ms"
 }
+
+private fun Args.stableFrames(): Int = (int("stable_frames") ?: STABLE_MATCHES).coerceIn(1, 4)
 
 private fun SchemaBuilder.refArgs() {
     integer("ref", "Element ref from the latest screen_read (e.g. 12 for #12)")
@@ -108,6 +121,7 @@ private fun SchemaBuilder.observeArg() {
     boolean("wait_stable", "After the action, wait until the picture stops changing (animations, falling tiles)")
     boolean("screenshot", "Return a screenshot after the action instead of the element list")
     integer("stable_timeout_ms", "Max wait for wait_stable (default 5000, 500-15000)")
+    integer("stable_frames", "Unchanged frame pairs in a row that count as settled (default 2, 1-4; 1 is faster but can return mid-animation)")
 }
 
 fun Server.registerScreenTools(ctx: ToolContext) {
@@ -274,15 +288,17 @@ fun Server.registerScreenTools(ctx: ToolContext) {
             string("text", "Wait until an element containing this text is visible")
             string("gone_text", "Wait until no element contains this text")
             string("package", "Wait until this package is in the foreground")
-            boolean("stable", "Wait until two consecutive frames look the same (animations finished)")
+            boolean("stable", "Wait until the screen stops changing (animations finished)")
             boolean("screenshot", "With stable=true, return the settled screenshot instead of the element list")
             integer("timeout_ms", "Max wait (default 5000, max 30000)")
+            integer("stable_frames", "With stable=true: unchanged frame pairs in a row that count as settled (default 2, 1-4)")
         },
     ) { args ->
         val timeout = (args.long("timeout_ms") ?: 5000L).coerceIn(0, 30_000)
         if (args.bool("stable") == true) {
-            if (screen.frameThumb() == null) return@airiTool errorResult("UNSUPPORTED", "Frame capture is not available", "")
-            val note = ctx.waitStable(screen, timeout)
+            // No separate support probe: an extra capture would hit Android's screenshot interval.
+            val note = ctx.waitStable(screen, timeout, args.stableFrames())
+            if (note == STABLE_UNSUPPORTED) return@airiTool errorResult("UNSUPPORTED", "Frame capture is not available", "")
             if (args.bool("screenshot") == true) {
                 return@airiTool CallToolResult(
                     content = listOf<ContentBlock>(TextContent(note)) + ctx.screenshotBlocks(screen, args, null, settled = true),
@@ -359,3 +375,5 @@ internal fun thumbDiff(a: IntArray, b: IntArray): Double {
 
 internal const val STABLE_DIFF = 1.5
 internal const val STABLE_POLL_MS = 350L
+internal const val STABLE_MATCHES = 2
+internal const val STABLE_UNSUPPORTED = "stable wait unsupported"

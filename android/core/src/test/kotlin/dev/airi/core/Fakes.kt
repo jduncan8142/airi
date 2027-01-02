@@ -49,7 +49,8 @@ class FakeScreen : ScreenController {
 
     /** Frames returned by frameThumb, in order; the last one repeats. */
     var frames: List<IntArray> = listOf(IntArray(4))
-    private var frameIdx = 0
+    var frameIdx = 0
+        private set
     override suspend fun frameThumb(): IntArray = frames[minOf(frameIdx++, frames.lastIndex)]
 
     override suspend fun tap(target: TapTarget, longPress: Boolean) { actions += "tap $target long=$longPress" }
